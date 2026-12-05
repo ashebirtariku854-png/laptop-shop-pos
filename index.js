@@ -7,6 +7,9 @@ require('dotenv').config();
 
 const app = express();
 
+// Serve static files (HTML, CSS, etc.)
+app.use(express.static(__dirname));
+
 // Middleware
 app.use(cors());
 app.use(express.json());
@@ -55,7 +58,7 @@ app.get('/api/laptops', async (req, res) => {
 app.post('/api/laptops', upload.single('image'), async (req, res) => {
   try {
     let imageUrl = '';
-    
+
     if (req.file) {
       const result = await new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
