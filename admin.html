@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laptop Shop - Admin</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+body{background:#f5f7fa;min-height:100vh}
+.header{background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.header h1{font-size:1.3em}
+.user-info{font-size:0.9em}
+.logout-btn{background:#fff;color:#667eea;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;margin-left:10px}
+.tabs{display:flex;background:white;overflow-x:auto;border-bottom:2px solid #e0e0e0}
+.tab{padding:15px 20px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600;color:#666}
+.tab.active{color:#667eea;border-color:#667eea}
+.content{padding:20px;max-width:1200px;margin:0 auto}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:25px}
+.stat-card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+.stat-card h3{color:#666;font-size:0.9em;margin-bottom:8px}
+.stat-card .value{font-size:2em;font-weight:bold;color:#667eea}
+.stat-card.alert .value{color:#e74c3c}
+.panel{background:white;padding:25px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08);margin-bottom:20px}
+.panel h2{margin-bottom:20px;color:#333}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:15px}
+.form-group{margin-bottom:15px}
+.form-group label{display:block;margin-bottom:5px;color:#555;font-weight:600;font-size:0.9em}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px;border:2px solid #e0e0e0;border-radius:8px;font-size:1em}
+.btn{padding:12px 25px;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:1em}
+.btn-primary{background:linear-gradient(135deg,#667eea,#764ba2);color:white}
+.btn-danger{background:#e74c3c;color:white}
+.btn-success{background:#27ae60;color:white}
+.btn-sm{padding:6px 12px;font-size:0.85em}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{padding:12px;text-align:left;border-bottom:1px solid #e0e0e0;font-size:0.9em}
+th{background:#f8f9fa;color:#333;font-weight:600}
+tr:hover{background:#f8f9fa}
+.alert-box{padding:15px;border-radius:8px;margin-bottom:15px}
+.alert-warning{background:#fff3cd;color:#856404;border-left:4px solid #ffc107}
+.alert-danger{background:#f8d7da;color:#721c24;border-left:4px solid #dc3545}
+.alert-info{background:#d1ecf1;color:#0c5460;border-left:4px solid #17a2b8}
+.hidden{display:none}
+.invoice{background:white;padding:30px;border:1px solid #ddd;border-radius:8px;margin-top:15px}
+.invoice-header{text-align:center;border-bottom:2px solid #333;padding-bottom:15px;margin-bottom:15px}
+@media(max-width:768px){.header{flex-direction:column;gap:10px}.tab{padding:12px 15px;font-size:0.85em}}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>💻 Laptop Shop POS</h1>
+<div>
+<span class="user-info" id="userInfo"></span>
+<button class="logout-btn" onclick="logout()">Logout</button>
+</div>
+</div>
+<div class="tabs">
+<div class="tab active" onclick="showTab('dashboard')">📊 Dashboard</div>
+<div class="tab" onclick="showTab('inventory')">📦 Inventory</div>
+<div class="tab" onclick="showTab('sales')">💰 Sales</div>
+<div class="tab" onclick="showTab('customers')">👥 Customers</div>
+<div class="tab" onclick="showTab('warranty')">🛡️ Warranty</div>
+<div class="tab" onclick="showTab('reports')">📈 Reports</div>
+<div class="tab" onclick="showTab('alerts')">⚠️ Alerts</div>
+</div>
+<div class="content">
+
+<div id="dashboard" class="tab-content">
+<div class="stats-grid">
+<div class="stat-card"><h3>Total Laptops</h3><div class="value" id="statLaptops">0</div></div>
+<div class="stat-card"><h3>Total Sales</h3><div class="value" id="statSales">0</div></div>
+<div class="stat-card"><h3>Revenue (ETB)</h3><div class="value" id="statRevenue">0</div></div>
+<div class="stat-card alert"><h3>Low Stock</h3><div class="value" id="statLowStock">0</div></div>
+<div class="stat-card alert"><h3>Expiring Warranty</h3><div class="value" id="statWarranty">0</div></div>
+</div>
+<div class="panel"><h2>🔔 Recent Alerts</h2><div id="recentAlerts"></div></div>
+</div>
+
+<div id="inventory" class="tab-content hidden">
+<div class="panel">
+<h2>➕ Add New Laptop</h2>
+<div class="form-row">
+<div class="form-group"><label>Brand</label><input type="text" id="invBrand" placeholder="Dell"></div>
+<div class="form-group"><label>Model</label><input type="text" id="invModel" placeholder="Xps 15"></div>
+<div class="form-group"><label>Price (ETB)</label><input type="number" id="invPrice" placeholder="5000"></div>
+</div>
+<div class="form-row">
+<div class="form-group"><label>Quantity</label><input type="number" id="invQuantity" placeholder="10"></div>
+<div class="form-group"><label>Warranty (years)</label><input type="number" id="invWarranty" placeholder="2"></div>
+<div class="form-group"><label>Cost Price (ETB)</label><input type="number" id="invCost" placeholder="3500"></div>
+</div>
+<div class="form-group"><label>Image</label><input type="file" id="invImage" accept="image/*"></div>
+<button class="btn btn-primary" onclick="addLaptop()">Add Laptop</button>
+</div>
+<div class="panel"><h2>📦 Laptop Inventory</h2><table><thead><tr><th>Brand</th><th>Model</th><th>Price</th><th>Qty</th><th>Warranty</th><th>Actions</th></tr></thead><tbody id="laptopsTable"></tbody></table></div>
+</div>
+
+<div id="sales" class="tab-content hidden">
+<div class="panel">
+<h2>💰 New Sale (POS)</h2>
+<div class="form-row">
+<div class="form-group"><label>Customer</label><select id="saleCustomer"></select></div>
+<div class="form-group"><label>Laptop</label><select id="saleLaptop"></select></div>
+<div class="form-group"><label>Quantity</label><input type="number" id="saleQty" value="1" min="1"></div>
+</div>
+<div class="form-group"><label>Payment Method</label><select id="salePayment"><option>Cash</option><option>Telebirr</option><option>Bank Transfer</option><option>Chapa</option></select></div>
+<button class="btn btn-success" onclick="completeSale()">Complete Sale</button>
+</div>
+<div class="panel"><h2>🧾 Recent Sales</h2><table><thead><tr><th>Invoice</th><th>Customer</th><th>Laptop</th><th>Qty</th><th>Total</th><th>Date</th></tr></thead><tbody id="salesTable"></tbody></table></div>
+</div>
+
+<div id="customers" class="tab-content hidden">
+<div class="panel">
+<h2>➕ Add Customer</h2>
+<div class="form-row">
+<div class="form-group"><label>Name</label><input type="text" id="custName"></div>
+<div class="form-group"><label>Phone</label><input type="text" id="custPhone"></div>
+<div class="form-group"><label>Email</label><input type="email" id="custEmail"></div>
+</div>
+<button class="btn btn-primary" onclick="addCustomer()">Add Customer</button>
+</div>
+<div class="panel"><h2>👥 Customers</h2><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody id="customersTable"></tbody></table></div>
+</div>
+
+<div id="warranty" class="tab-content hidden">
+<div class="panel"><h2>🛡️ Warranty Tracking (Auto-Expiry Alerts)</h2><table><thead><tr><th>Customer</th><th>Laptop</th><th>Serial</th><th>Expires</th><th>Status</th></tr></thead><tbody id="warrantyTable"></tbody></table></div>
+</div>
+
+<div id="reports" class="tab-content hidden">
+<div class="panel">
+<h2>📈 Auto Reports</h2>
+<div class="form-row">
+<div class="form-group"><label>Period</label><select id="reportPeriod" onchange="generateReport()"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
+</div>
+<div id="reportContent"></div>
+</div>
+</div>
+
+<div id="alerts" class="tab-content hidden">
+<div class="panel"><h2>⚠️ All Automated Alerts</h2><div id="allAlerts"></div></div>
+</div>
+
+</div>
+
+<script>
+const API = '/api';
+let laptops=[],sales=[],customers=[],warranties=[];
+
+// Check login
+const user=JSON.parse(sessionStorage.getItem('user')||'null');
+if(!user){window.location.href='/login.html';}
+document.getElementById('userInfo').textContent=`👤 ${user.username} (${user.role})`;
+function logout(){sessionStorage.clear();window.location.href='/login.html';}
+
+function showTab(name){
+document.querySelectorAll('.tab-content').forEach(t=>t.classList.add('hidden'));
+document.getElementById(name).classList.remove('hidden');
+document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+event.target.classList.add('active');
+}
+
+// Load all data
+async function loadAll(){
+try{
+laptops=await(await fetch(API+'/laptops')).json();
+sales=await(await fetch(API+'/sales')).json();
+customers=await(await fetch(API+'/customers')).json();
+warranties=await(await fetch(API+'/warranties')).json();
+renderAll();
+}catch(e){console.error(e);}
+}
+
+function renderAll(){
+renderStats();renderLaptops();renderSales();renderCustomers();renderWarranties();renderAlerts();renderReport();
+}
+
+// AUTOMATED: Calculate stats
+function renderStats(){
+document.getElementById('statLaptops').textContent=laptops.length;
+document.getElementById('statSales').textContent=sales.length;
+const revenue=sales.reduce((s,x)=>s+x.total,0);
+document.getElementById('statRevenue').textContent=revenue.toLocaleString();
+const lowStock=laptops.filter(l=>l.quantity<5);
+document.getElementById('statLowStock').textContent=lowStock.length;
+const expiring=warranties.filter(w=>{const d=new Date(w.expiresAt);const now=new Date();const diff=d-now;return diff>0&&diff<30*24*3600*1000;});
+document.getElementById('statWarranty').textContent=expiring.length;
+}
+
+// AUTOMATED: Generate alerts
+function renderAlerts(){
+const alerts=[];
+laptops.filter(l=>l.quantity<5).forEach(l=>alerts.push({type:'danger',msg:`⚠️ LOW STOCK: ${l.brand} ${l.model} - Only ${l.quantity} left! Reorder suggested.`}));
+warranties.forEach(w=>{const d=new Date(w.expiresAt);const now=new Date();const diff=d-now;
+if(diff<0)alerts.push({type:'danger',msg:`❌ EXPIRED: Warranty for ${w.customerName} - ${w.laptopModel}`});
+else if(diff<30*24*3600*1000)alerts.push({type:'warning',msg:`⏰ EXPIRING SOON: ${w.customerName} - ${w.laptopModel} (Expires: ${d.toLocaleDateString()})`});});
+const html=alerts.length?alerts.map(a=>`<div class="alert-box alert-${a.type}">${a.msg}</div>`).join(''):'<div class="alert-box alert-info">✅ No alerts. All systems normal!</div>';
+document.getElementById('allAlerts').innerHTML=html;
+document.getElementById('recentAlerts').innerHTML=alerts.slice(0,3).map(a=>`<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('')||'<div class="alert-box alert-info">✅ All good!</div>';
+}
+
+function renderLaptops(){
+document.getElementById('laptopsTable').innerHTML=laptops.map(l=>`<tr><td>${l.brand}</td><td>${l.model}</td><td>${l.price} ETB</td><td>${l.quantity}</td><td>${l.warranty} yrs</td><td><button class="btn btn-danger btn-sm" onclick="deleteLaptop('${l._id}')">Delete</button></td></tr>`).join('');
+document.getElementById('saleLaptop').innerHTML=laptops.filter(l=>l.quantity>0).map(l=>`<option value="${l._id}">${l.brand} ${l.model} (${l.quantity} left) - ${l.price} ETB</option>`).join('');
+}
+
+function renderSales(){
+document.getElementById('salesTable').innerHTML=sales.slice(-10).reverse().map(s=>`<tr><td>${s.invoiceNo}</td><td>${s.customerName}</td><td>${s.laptopBrand} ${s.laptopModel}</td><td>${s.quantity}</td><td>${s.total} ETB</td><td>${new Date(s.date).toLocaleDateString()}</td></tr>`).join('');
+}
+
+function renderCustomers(){
+document.getElementById('customersTable').innerHTML=customers.map(c=>`<tr><td>${c.name}</td><td>${c.phone}</td><td>${c.email}</td></tr>`).join('');
+document.getElementById('saleCustomer').innerHTML=customers.map(c=>`<option value="${c._id}">${c.name}</option>`).join('');
+}
+
+function renderWarranties(){
+const now=new Date();
+document.getElementById('warrantyTable').innerHTML=warranties.map(w=>{const d=new Date(w.expiresAt);const days=Math.ceil((d-now)/86400000);const status=days<0?'<span style="color:#e74c3c">❌ EXPIRED</span>':days<30?`<span style="color:#f39c12">⏰ ${days} days left</span>`:'<span style="color:#27ae60">✅ Active</span>';
+return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`;}).join('');
+}
+
+// AUTOMATED: Generate report
+function renderReport(){
+const period=document.getElementById('reportPeriod').value;
+const now=new Date();const cutoff=new Date();
+if(period==='daily')cutoff.setDate(now.getDate()-1);
+if(period==='weekly')cutoff.setDate(now.getDate()-7);
+if(period==='monthly')cutoff.setDate(now.getDate()-30);
+const filtered=sales.filter(s=>new Date(s.date)>=cutoff);
+const total=filtered.reduce((s,x)=>s+x.total,0);
+const items=filtered.reduce((s,x)=>s+x.quantity,0);
+const top={};filtered.forEach(s=>{const k=s.laptopBrand+' '+s.laptopModel;top[k]=(top[k]||0)+s.quantity;});
+const topSeller=Object.entries(top).sort((a,b)=>b[1]-a[1])[0];
+document.getElementById('reportContent').innerHTML=`
+<div class="alert-box alert-info"><strong>📊 ${period.toUpperCase()} REPORT</strong><br>
+Total Sales: <strong>${filtered.length}</strong><br>
+Units Sold: <strong>${items}</strong><br>
+Total Revenue: <strong>${total.toLocaleString()} ETB</strong><br>
+${topSeller?`Top Seller: <strong>${topSeller[0]}</strong> (${topSeller[1]} units)`:''}</div>`;
+}
+function generateReport(){renderReport();}
+
+// Actions
+async function addLaptop(){
+const fd=new FormData();
+fd.append('brand',document.getElementById('invBrand').value);
+fd.append('model',document.getElementById('invModel').value);
+fd.append('price',document.getElementById('invPrice').value);
+fd.append('quantity',document.getElementById('invQuantity').value);
+fd.append('warranty',document.getElementById('invWarranty').value+' years');
+fd.append('costPrice',document.getElementById('invCost').value);
+const img=document.getElementById('invImage').files[0];
+if(img)fd.append('image',img);
+await fetch(API+'/laptops',{method:'POST',body:fd});
+alert('✅ Laptop added!');loadAll();
+}
+
+async function deleteLaptop(id){
+if(!confirm('Delete this laptop?'))return;
+await fetch(API+'/laptops/'+id,{method:'DELETE'});loadAll();
+}
+
+// AUTOMATED: Complete sale + update inventory + create invoice + create warranty
+async function completeSale(){
+const laptopId=document.getElementById('saleLaptop').value;
+const customerId=document.getElementById('saleCustomer').value;
+const qty=parseInt(document.getElementById('saleQty').value);
+const payment=document.getElementById('salePayment').value;
+if(!laptopId||!customerId){alert('Please select laptop and customer');return;}
+const laptop=laptops.find(l=>l._id===laptopId);
+const customer=customers.find(c=>c._id===customerId);
+if(laptop.quantity<qty){alert('❌ Not enough stock!');return;}
+await fetch(API+'/sales',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({laptopId,customerId,quantity:qty,payment})});
+alert('✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created');
+loadAll();
+}
+
+async function addCustomer(){
+const name=document.getElementById('custName').value;
+const phone=document.getElementById('custPhone').value;
+const email=document.getElementById('custEmail').value;
+if(!name){alert('Name required');return;}
+await fetch(API+'/customers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone,email})});
+alert('✅ Customer added!');loadAll();
+}
+
+loadAll();
+setInterval(loadAll,30000); // AUTOMATED: refresh every 30s
+</script>
+</body>
+</html>
