@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laptop Shop - Store</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+        
+        header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+        
+        header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .laptops-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 30px;
+        }
+        
+        .laptop-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+        
+        .laptop-card:hover {
+            transform: translateY(-10px);
+        }
+        
+        .laptop-card h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.5em;
+        }
+        
+        .laptop-card .model {
+            color: #666;
+            margin-bottom: 15px;
+        }
+        
+        .laptop-card .price {
+            color: #667eea;
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        
+        .laptop-card .details {
+            color: #888;
+            margin-bottom: 20px;
+        }
+        
+        .laptop-card button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: opacity 0.3s ease;
+        }
+        
+        .laptop-card button:hover {
+            opacity: 0.9;
+        }
+        
+        .no-laptops {
+            text-align: center;
+            color: white;
+            font-size: 1.5em;
+            grid-column: 1 / -1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>💻 Laptop Shop</h1>
+            <p>Find your perfect laptop</p>
+        </header>
+        
+        <div class="laptops-grid" id="laptopsGrid">
+            <div class="no-laptops">Loading laptops...</div>
+        </div>
+    </div>
+
+    <script>
+        async function loadLaptops() {
+            try {
+                const response = await fetch('/api/laptops');
+                const laptops = await response.json();
+                
+                const grid = document.getElementById('laptopsGrid');
+                
+                if (laptops.length === 0) {
+                    grid.innerHTML = '<div class="no-laptops">No laptops available</div>';
+                    return;
+                }
+                
+                grid.innerHTML = laptops.map(laptop => `
+                    <div class="laptop-card">
+                        <h3>${laptop.brand}</h3>
+                        <div class="model">${laptop.model}</div>
+                        <div class="price">${laptop.price} ETB</div>
+                        <div class="details">
+                            <p>Quantity: ${laptop.quantity}</p>
+                            <p>Warranty: ${laptop.warranty}</p>
+                        </div>
+                        <button onclick="buyLaptop('${laptop._id}')">Buy Now</button>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading laptops:', error);
+            }
+        }
+        
+        function buyLaptop(id) {
+            alert('Thank you for your interest! Contact us to complete your purchase.');
+        }
+        
+        loadLaptops();
+    </script>
+</body>
+</html>
