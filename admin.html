@@ -15,13 +15,11 @@ body{background:#f5f7fa;min-height:100vh}
 .header-actions{display:flex;align-items:center;gap:10px}
 .logout-btn{background:#fff;color:#667eea;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;margin-left:10px}
 
-/* 🆕 NEW: Notification Bell Styles */
 .notification-bell{position:relative;cursor:pointer;font-size:1.5em;padding:8px;border-radius:50%;transition:background 0.3s}
 .notification-bell:hover{background:rgba(255,255,255,0.2)}
 .notification-badge{position:absolute;top:-2px;right:-2px;background:#e74c3c;color:white;font-size:0.7em;font-weight:bold;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px}
 .notification-badge.hidden{display:none}
 
-/* 🆕 NEW: Notification Dropdown */
 .notification-dropdown{position:absolute;top:60px;right:20px;width:350px;max-width:90vw;max-height:500px;background:white;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,0.3);z-index:2000;overflow:hidden;display:none}
 .notification-dropdown.show{display:block}
 .notification-header{background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:15px;display:flex;justify-content:space-between;align-items:center}
@@ -42,6 +40,7 @@ body{background:#f5f7fa;min-height:100vh}
 .tabs{display:flex;background:white;overflow-x:auto;border-bottom:2px solid #e0e0e0}
 .tab{padding:15px 20px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600;color:#666}
 .tab.active{color:#667eea;border-color:#667eea}
+.tab.hidden{display:none}
 .content{padding:20px;max-width:1200px;margin:0 auto}
 .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:25px}
 .stat-card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
@@ -70,11 +69,8 @@ tr:hover{background:#f8f9fa}
 .alert-danger{background:#f8d7da;color:#721c24;border-left:4px solid #dc3545}
 .alert-info{background:#d1ecf1;color:#0c5460;border-left:4px solid #17a2b8}
 .hidden{display:none}
-.invoice{background:white;padding:30px;border:1px solid #ddd;border-radius:8px;margin-top:15px}
-.invoice-header{text-align:center;border-bottom:2px solid #333;padding-bottom:15px;margin-bottom:15px}
 @media(max-width:768px){.header{flex-direction:column;gap:10px}.tab{padding:12px 15px;font-size:0.85em}.notification-dropdown{right:10px;width:calc(100% - 20px)}}
 
-/* Edit Modal */
 .modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:1000;display:none;align-items:center;justify-content:center;padding:20px}
 .modal-overlay.show{display:flex}
 .modal{background:white;border-radius:15px;padding:30px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
@@ -83,7 +79,6 @@ tr:hover{background:#f8f9fa}
 .modal-actions .btn{flex:1}
 .laptop-thumb{width:50px;height:50px;object-fit:cover;border-radius:8px}
 
-/* Advanced Reports Styles */
 .report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:20px}
 .report-card{background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:20px;border-radius:12px}
 .report-card h3{font-size:0.85em;opacity:0.9;margin-bottom:8px}
@@ -96,23 +91,37 @@ tr:hover{background:#f8f9fa}
 .report-actions select{padding:10px;border:2px solid #e0e0e0;border-radius:8px;font-size:1em}
 .profit-positive{color:#27ae60;font-weight:bold}
 .profit-negative{color:#e74c3c;font-weight:bold}
+
+/* 🔐 NEW: Security Styles */
+.role-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:0.75em;font-weight:600;margin-left:8px}
+.role-admin{background:#e74c3c;color:white}
+.role-manager{background:#f39c12;color:white}
+.role-cashier{background:#27ae60;color:white}
+.status-active{color:#27ae60;font-weight:600}
+.status-inactive{color:#e74c3c;font-weight:600}
+.log-action{padding:3px 8px;border-radius:5px;font-size:0.8em;font-weight:600}
+.log-login{background:#d4edda;color:#155724}
+.log-sale{background:#cce5ff;color:#004085}
+.log-create{background:#fff3cd;color:#856404}
+.log-delete{background:#f8d7da;color:#721c24}
+.change-pw-btn{background:#f39c12;color:white;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;font-weight:600}
+.change-pw-btn:hover{opacity:0.9}
 </style>
 </head>
 <body>
 <div class="header">
 <h1>💻 Laptop Shop POS</h1>
 <div class="header-actions">
-<!-- 🆕 NEW: Notification Bell -->
 <div class="notification-bell" id="notificationBell" onclick="toggleNotifications()">
 🔔
 <span class="notification-badge hidden" id="notificationBadge">0</span>
 </div>
 <span class="user-info" id="userInfo"></span>
+<button class="change-pw-btn" onclick="openChangePassword()">🔐 Change Password</button>
 <button class="logout-btn" onclick="logout()">Logout</button>
 </div>
 </div>
 
-<!-- 🆕 NEW: Notification Dropdown -->
 <div class="notification-dropdown" id="notificationDropdown">
 <div class="notification-header">
 <h3>🔔 Notifications</h3>
@@ -126,15 +135,18 @@ tr:hover{background:#f8f9fa}
 </div>
 </div>
 
-<div class="tabs">
-<div class="tab active" onclick="showTab('dashboard')">📊 Dashboard</div>
-<div class="tab" onclick="showTab('inventory')">📦 Inventory</div>
-<div class="tab" onclick="showTab('sales')">💰 Sales</div>
-<div class="tab" onclick="showTab('customers')">👥 Customers</div>
-<div class="tab" onclick="showTab('warranty')">🛡️ Warranty</div>
-<div class="tab" onclick="showTab('reports')">📈 Reports</div>
-<div class="tab" onclick="showTab('alerts')">⚠️ Alerts</div>
+<div class="tabs" id="tabsContainer">
+<div class="tab active" onclick="showTab('dashboard')" data-role="admin,manager,cashier">📊 Dashboard</div>
+<div class="tab" onclick="showTab('inventory')" data-role="admin,manager">📦 Inventory</div>
+<div class="tab" onclick="showTab('sales')" data-role="admin,manager,cashier">💰 Sales</div>
+<div class="tab" onclick="showTab('customers')" data-role="admin,manager,cashier">👥 Customers</div>
+<div class="tab" onclick="showTab('warranty')" data-role="admin,manager,cashier">🛡️ Warranty</div>
+<div class="tab" onclick="showTab('reports')" data-role="admin,manager">📈 Reports</div>
+<div class="tab" onclick="showTab('alerts')" data-role="admin,manager,cashier">⚠️ Alerts</div>
+<div class="tab" onclick="showTab('users')" data-role="admin">👥 Users</div>
+<div class="tab" onclick="showTab('activity')" data-role="admin">📝 Activity Logs</div>
 </div>
+
 <div class="content">
 
 <div id="dashboard" class="tab-content">
@@ -221,9 +233,32 @@ tr:hover{background:#f8f9fa}
 <div class="panel"><h2>⚠️ All Automated Alerts</h2><div id="allAlerts"></div></div>
 </div>
 
+<!-- 🔐 NEW: Users Tab (Admin only) -->
+<div id="users" class="tab-content hidden">
+<div class="panel">
+<h2>👥 User Management</h2>
+<div class="form-row">
+<div class="form-group"><label>Username</label><input type="text" id="newUsername" placeholder="username"></div>
+<div class="form-group"><label>Full Name</label><input type="text" id="newFullName" placeholder="Full Name"></div>
+<div class="form-group"><label>Password</label><input type="password" id="newPassword" placeholder="Password"></div>
+<div class="form-group"><label>Role</label><select id="newRole"><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+</div>
+<button class="btn btn-primary" onclick="createUser()">➕ Create User</button>
+</div>
+<div class="panel"><h2>👥 All Users</h2><table><thead><tr><th>Username</th><th>Full Name</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead><tbody id="usersTable"></tbody></table></div>
 </div>
 
-<!-- Edit Modal -->
+<!-- 🔐 NEW: Activity Logs Tab (Admin only) -->
+<div id="activity" class="tab-content hidden">
+<div class="panel">
+<h2>📝 Activity Logs</h2>
+<table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th></tr></thead><tbody id="activityTable"></tbody></table>
+</div>
+</div>
+
+</div>
+
+<!-- Edit Laptop Modal -->
 <div class="modal-overlay" id="editModal">
 <div class="modal">
 <h2>✏️ Edit Laptop</h2>
@@ -242,355 +277,513 @@ tr:hover{background:#f8f9fa}
 </div>
 </div>
 
+<!-- 🔐 NEW: Change Password Modal -->
+<div class="modal-overlay" id="changePasswordModal">
+<div class="modal">
+<h2>🔐 Change Password</h2>
+<div class="form-group"><label>Current Password</label><input type="password" id="currentPassword" placeholder="Enter current password"></div>
+<div class="form-group"><label>New Password</label><input type="password" id="newPasswordChange" placeholder="Enter new password (min 6 characters)"></div>
+<div class="form-group"><label>Confirm New Password</label><input type="password" id="confirmPassword" placeholder="Confirm new password"></div>
+<div id="passwordMsg" style="margin:10px 0;padding:10px;border-radius:8px;display:none"></div>
+<div class="modal-actions">
+<button class="btn btn-primary" onclick="changePassword()">💾 Change Password</button>
+<button class="btn btn-danger" onclick="closeChangePassword()">✕ Cancel</button>
+</div>
+</div>
+</div>
+
+<!-- 🔐 NEW: Edit User Modal -->
+<div class="modal-overlay" id="editUserModal">
+<div class="modal">
+<h2>✏️ Edit User</h2>
+<input type="hidden" id="editUserId">
+<div class="form-group"><label>Full Name</label><input type="text" id="editUserFullName"></div>
+<div class="form-group"><label>Role</label><select id="editUserRole"><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+<div class="form-group"><label>New Password (optional)</label><input type="password" id="editUserPassword" placeholder="Leave empty to keep current"></div>
+<div class="form-group"><label>Status</label><select id="editUserActive"><option value="true">Active</option><option value="false">Inactive</option></select></div>
+<div class="modal-actions">
+<button class="btn btn-primary" onclick="saveEditUser()">💾 Save Changes</button>
+<button class="btn btn-danger" onclick="closeEditUser()">✕ Cancel</button>
+</div>
+</div>
+</div>
+
 <script>
 const API='/api';
-let laptops=[],sales=[],customers=[],warranties=[],notifications=[];
+let laptops=[],sales=[],customers=[],warranties=[],notifications=[],users=[],activityLogs=[];
 let revenueChart=null,bestSellerChart=null;
 
-const user=JSON.parse(sessionStorage.getItem('user')||'null');
-if(!user){window.location.href='/login.html';}
-document.getElementById('userInfo').textContent=`👤 ${user.username} (${user.role})`;
-function logout(){sessionStorage.clear();window.location.href='/login.html';}
-
-function showTab(name){
-document.querySelectorAll('.tab-content').forEach(t=>t.classList.add('hidden'));
-document.getElementById(name).classList.remove('hidden');
-document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-event.target.classList.add('active');
-if(name==='reports')generateReport();
+// 🔐 NEW: Get auth headers
+function getAuthHeaders() {
+    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+    if (!token) {
+        window.location.href = '/login.html';
+        return {};
+    }
+    return { 'Authorization': 'Bearer ' + token };
 }
 
-// 🆕 NEW: Notification Functions
-function toggleNotifications(){
-const dropdown=document.getElementById('notificationDropdown');
-dropdown.classList.toggle('show');
-if(dropdown.classList.contains('show')){
-loadNotifications();
-}
-}
-
-async function loadNotifications(){
-try{
-notifications=await(await fetch(API+'/notifications')).json();
-renderNotifications();
-const countData=await(await fetch(API+'/notifications/unread-count')).json();
-updateNotificationBadge(countData.count);
-}catch(e){console.error('Notification error:',e);}
-}
-
-function renderNotifications(){
-const list=document.getElementById('notificationList');
-if(notifications.length===0){
-list.innerHTML='<div class="notification-empty">🔔 No notifications yet</div>';
-return;
-}
-list.innerHTML=notifications.map(n=>{
-const time=new Date(n.createdAt).toLocaleString();
-const icon=n.icon||'🔔';
-return `
-<div class="notification-item ${n.read?'':'unread'}" onclick="markAsRead('${n._id}')">
-<div>
-<span class="icon">${icon}</span>
-<span class="title">${n.title}</span>
-</div>
-<div class="message">${n.message}</div>
-<div class="time">${time}</div>
-</div>
-`;
-}).join('');
+// 🔐 NEW: Check authentication on load
+function checkAuth() {
+    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+    if (!token) {
+        window.location.href = '/login.html';
+        return;
+    }
+    fetch(API + '/auth/me', { headers: getAuthHeaders() })
+        .then(res => {
+            if (!res.ok) throw new Error('Invalid token');
+            return res.json();
+        })
+        .then(user => {
+            currentUser = user;
+            document.getElementById('userInfo').innerHTML = `👤 ${user.fullName || user.username} <span class="role-badge role-${user.role}">${user.role}</span>`;
+            applyRoleBasedUI(user.role);
+        })
+        .catch(() => {
+            localStorage.removeItem('token');
+            sessionStorage.removeItem('token');
+            localStorage.removeItem('user');
+            sessionStorage.removeItem('user');
+            window.location.href = '/login.html';
+        });
 }
 
-function updateNotificationBadge(count){
-const badge=document.getElementById('notificationBadge');
-if(count>0){
-badge.textContent=count>99?'99+':count;
-badge.classList.remove('hidden');
-}else{
-badge.classList.add('hidden');
-}
+let currentUser = null;
+
+// 🔐 NEW: Apply role-based UI
+function applyRoleBasedUI(role) {
+    document.querySelectorAll('.tab[data-role]').forEach(tab => {
+        const allowedRoles = tab.dataset.role.split(',');
+        if (allowedRoles.includes(role)) {
+            tab.classList.remove('hidden');
+        } else {
+            tab.classList.add('hidden');
+        }
+    });
 }
 
-async function markAsRead(id){
-try{
-await fetch(API+'/notifications/'+id+'/read',{method:'PUT'});
-loadNotifications();
-}catch(e){console.error(e);}
+function showTab(name) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+    document.getElementById(name).classList.remove('hidden');
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+    if (name === 'reports') generateReport();
+    if (name === 'users') loadUsers();
+    if (name === 'activity') loadActivityLogs();
 }
 
-async function markAllRead(e){
-if(e)e.stopPropagation();
-try{
-await fetch(API+'/notifications/mark-all-read',{method:'PUT'});
-loadNotifications();
-}catch(e){console.error(e);}
+function toggleNotifications() {
+    const dropdown = document.getElementById('notificationDropdown');
+    dropdown.classList.toggle('show');
+    if (dropdown.classList.contains('show')) loadNotifications();
 }
 
-async function clearRead(e){
-if(e)e.stopPropagation();
-try{
-await fetch(API+'/notifications/read',{method:'DELETE'});
-loadNotifications();
-}catch(e){console.error(e);}
+async function loadNotifications() {
+    try {
+        notifications = await (await fetch(API + '/notifications', { headers: getAuthHeaders() })).json();
+        renderNotifications();
+        const countData = await (await fetch(API + '/notifications/unread-count', { headers: getAuthHeaders() })).json();
+        updateNotificationBadge(countData.count);
+    } catch (e) { console.error('Notification error:', e); }
 }
 
-// Close dropdown when clicking outside
-document.addEventListener('click',(e)=>{
-const dropdown=document.getElementById('notificationDropdown');
-const bell=document.getElementById('notificationBell');
-if(!dropdown.contains(e.target)&&!bell.contains(e.target)){
-dropdown.classList.remove('show');
+function renderNotifications() {
+    const list = document.getElementById('notificationList');
+    if (notifications.length === 0) {
+        list.innerHTML = '<div class="notification-empty">🔔 No notifications yet</div>';
+        return;
+    }
+    list.innerHTML = notifications.map(n => {
+        const time = new Date(n.createdAt).toLocaleString();
+        const icon = n.icon || '🔔';
+        return `<div class="notification-item ${n.read ? '' : 'unread'}" onclick="markAsRead('${n._id}')">
+            <div><span class="icon">${icon}</span><span class="title">${n.title}</span></div>
+            <div class="message">${n.message}</div>
+            <div class="time">${time}</div>
+        </div>`;
+    }).join('');
 }
+
+function updateNotificationBadge(count) {
+    const badge = document.getElementById('notificationBadge');
+    if (count > 0) { badge.textContent = count > 99 ? '99+' : count; badge.classList.remove('hidden'); }
+    else { badge.classList.add('hidden'); }
+}
+
+async function markAsRead(id) {
+    try { await fetch(API + '/notifications/' + id + '/read', { method: 'PUT', headers: getAuthHeaders() }); loadNotifications(); }
+    catch (e) { console.error(e); }
+}
+
+async function markAllRead(e) {
+    if (e) e.stopPropagation();
+    try { await fetch(API + '/notifications/mark-all-read', { method: 'PUT', headers: getAuthHeaders() }); loadNotifications(); }
+    catch (e) { console.error(e); }
+}
+
+async function clearRead(e) {
+    if (e) e.stopPropagation();
+    try { await fetch(API + '/notifications/read', { method: 'DELETE', headers: getAuthHeaders() }); loadNotifications(); }
+    catch (e) { console.error(e); }
+}
+
+document.addEventListener('click', (e) => {
+    const dropdown = document.getElementById('notificationDropdown');
+    const bell = document.getElementById('notificationBell');
+    if (!dropdown.contains(e.target) && !bell.contains(e.target)) dropdown.classList.remove('show');
 });
 
-async function loadAll(){
-try{
-laptops=await(await fetch(API+'/laptops')).json();
-sales=await(await fetch(API+'/sales')).json();
-customers=await(await fetch(API+'/customers')).json();
-warranties=await(await fetch(API+'/warranties')).json();
-renderAll();
-loadNotifications();
-}catch(e){console.error(e);}
+async function loadAll() {
+    try {
+        const headers = getAuthHeaders();
+        laptops = await (await fetch(API + '/laptops', { headers })).json();
+        sales = await (await fetch(API + '/sales', { headers })).json();
+        customers = await (await fetch(API + '/customers', { headers })).json();
+        warranties = await (await fetch(API + '/warranties', { headers })).json();
+        renderAll();
+        loadNotifications();
+    } catch (e) { console.error(e); }
 }
 
-function renderAll(){
-renderStats();renderLaptops();renderSales();renderCustomers();renderWarranties();renderAlerts();
+function renderAll() { renderStats(); renderLaptops(); renderSales(); renderCustomers(); renderWarranties(); renderAlerts(); }
+
+function renderStats() {
+    document.getElementById('statLaptops').textContent = laptops.length;
+    document.getElementById('statSales').textContent = sales.length;
+    const revenue = sales.reduce((s, x) => s + x.total, 0);
+    document.getElementById('statRevenue').textContent = revenue.toLocaleString();
+    const lowStock = laptops.filter(l => l.quantity < 5);
+    document.getElementById('statLowStock').textContent = lowStock.length;
+    const expiring = warranties.filter(w => { const d = new Date(w.expiresAt); const now = new Date(); const diff = d - now; return diff > 0 && diff < 30 * 24 * 3600 * 1000; });
+    document.getElementById('statWarranty').textContent = expiring.length;
 }
 
-function renderStats(){
-document.getElementById('statLaptops').textContent=laptops.length;
-document.getElementById('statSales').textContent=sales.length;
-const revenue=sales.reduce((s,x)=>s+x.total,0);
-document.getElementById('statRevenue').textContent=revenue.toLocaleString();
-const lowStock=laptops.filter(l=>l.quantity<5);
-document.getElementById('statLowStock').textContent=lowStock.length;
-const expiring=warranties.filter(w=>{const d=new Date(w.expiresAt);const now=new Date();const diff=d-now;return diff>0&&diff<30*24*3600*1000;});
-document.getElementById('statWarranty').textContent=expiring.length;
+function renderAlerts() {
+    const alerts = [];
+    laptops.filter(l => l.quantity < 5).forEach(l => alerts.push({ type: 'danger', msg: `⚠️ LOW STOCK: ${l.brand} ${l.model} - Only ${l.quantity} left! Reorder suggested.` }));
+    warranties.forEach(w => { const d = new Date(w.expiresAt); const now = new Date(); const diff = d - now;
+        if (diff < 0) alerts.push({ type: 'danger', msg: `❌ EXPIRED: Warranty for ${w.customerName} - ${w.laptopModel}` });
+        else if (diff < 30 * 24 * 3600 * 1000) alerts.push({ type: 'warning', msg: `⏰ EXPIRING SOON: ${w.customerName} - ${w.laptopModel} (Expires: ${d.toLocaleDateString()})` }); });
+    const html = alerts.length ? alerts.map(a => `<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('') : '<div class="alert-box alert-info">✅ No alerts. All systems normal!</div>';
+    document.getElementById('allAlerts').innerHTML = html;
+    document.getElementById('recentAlerts').innerHTML = alerts.slice(0, 3).map(a => `<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('') || '<div class="alert-box alert-info">✅ All good!</div>';
 }
 
-function renderAlerts(){
-const alerts=[];
-laptops.filter(l=>l.quantity<5).forEach(l=>alerts.push({type:'danger',msg:`⚠️ LOW STOCK: ${l.brand} ${l.model} - Only ${l.quantity} left! Reorder suggested.`}));
-warranties.forEach(w=>{const d=new Date(w.expiresAt);const now=new Date();const diff=d-now;
-if(diff<0)alerts.push({type:'danger',msg:`❌ EXPIRED: Warranty for ${w.customerName} - ${w.laptopModel}`});
-else if(diff<30*24*3600*1000)alerts.push({type:'warning',msg:`⏰ EXPIRING SOON: ${w.customerName} - ${w.laptopModel} (Expires: ${d.toLocaleDateString()})`});});
-const html=alerts.length?alerts.map(a=>`<div class="alert-box alert-${a.type}">${a.msg}</div>`).join(''):'<div class="alert-box alert-info">✅ No alerts. All systems normal!</div>';
-document.getElementById('allAlerts').innerHTML=html;
-document.getElementById('recentAlerts').innerHTML=alerts.slice(0,3).map(a=>`<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('')||'<div class="alert-box alert-info">✅ All good!</div>';
+function renderLaptops() {
+    document.getElementById('laptopsTable').innerHTML = laptops.map(l => `<tr>
+        <td>${l.image ? `<img src="${l.image}" class="laptop-thumb">` : '💻'}</td>
+        <td>${l.brand}</td><td>${l.model}</td><td>${l.price} ETB</td><td>${l.quantity}</td><td>${l.warranty} yrs</td>
+        <td>
+            <button class="btn btn-warning btn-sm" onclick="openEdit('${l._id}')">✏️ Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteLaptop('${l._id}')">🗑️</button>
+        </td>
+    </tr>`).join('');
+    document.getElementById('saleLaptop').innerHTML = laptops.filter(l => l.quantity > 0).map(l => `<option value="${l._id}">${l.brand} ${l.model} (${l.quantity} left) - ${l.price} ETB</option>`).join('');
 }
 
-function renderLaptops(){
-document.getElementById('laptopsTable').innerHTML=laptops.map(l=>`<tr>
-<td>${l.image?`<img src="${l.image}" class="laptop-thumb">`:'💻'}</td>
-<td>${l.brand}</td><td>${l.model}</td><td>${l.price} ETB</td><td>${l.quantity}</td><td>${l.warranty} yrs</td>
-<td>
-<button class="btn btn-warning btn-sm" onclick="openEdit('${l._id}')">✏️ Edit</button>
-<button class="btn btn-danger btn-sm" onclick="deleteLaptop('${l._id}')">🗑️</button>
-</td>
-</tr>`).join('');
-document.getElementById('saleLaptop').innerHTML=laptops.filter(l=>l.quantity>0).map(l=>`<option value="${l._id}">${l.brand} ${l.model} (${l.quantity} left) - ${l.price} ETB</option>`).join('');
+function renderSales() {
+    document.getElementById('salesTable').innerHTML = sales.slice(-10).reverse().map(s => `<tr><td>${s.invoiceNo}</td><td>${s.customerName}</td><td>${s.laptopBrand} ${s.laptopModel}</td><td>${s.quantity}</td><td>${s.total} ETB</td><td>${new Date(s.date).toLocaleDateString()}</td></tr>`).join('');
 }
 
-function renderSales(){
-document.getElementById('salesTable').innerHTML=sales.slice(-10).reverse().map(s=>`<tr><td>${s.invoiceNo}</td><td>${s.customerName}</td><td>${s.laptopBrand} ${s.laptopModel}</td><td>${s.quantity}</td><td>${s.total} ETB</td><td>${new Date(s.date).toLocaleDateString()}</td></tr>`).join('');
+function renderCustomers() {
+    document.getElementById('customersTable').innerHTML = customers.map(c => `<tr><td>${c.name}</td><td>${c.phone}</td><td>${c.email}</td></tr>`).join('');
+    document.getElementById('saleCustomer').innerHTML = customers.map(c => `<option value="${c._id}">${c.name}</option>`).join('');
 }
 
-function renderCustomers(){
-document.getElementById('customersTable').innerHTML=customers.map(c=>`<tr><td>${c.name}</td><td>${c.phone}</td><td>${c.email}</td></tr>`).join('');
-document.getElementById('saleCustomer').innerHTML=customers.map(c=>`<option value="${c._id}">${c.name}</option>`).join('');
+function renderWarranties() {
+    const now = new Date();
+    document.getElementById('warrantyTable').innerHTML = warranties.map(w => { const d = new Date(w.expiresAt); const days = Math.ceil((d - now) / 86400000); const status = days < 0 ? '<span style="color:#e74c3c">❌ EXPIRED</span>' : days < 30 ? `<span style="color:#f39c12">⏰ ${days} days left</span>` : '<span style="color:#27ae60">✅ Active</span>';
+        return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`; }).join('');
 }
 
-function renderWarranties(){
-const now=new Date();
-document.getElementById('warrantyTable').innerHTML=warranties.map(w=>{const d=new Date(w.expiresAt);const days=Math.ceil((d-now)/86400000);const status=days<0?'<span style="color:#e74c3c">❌ EXPIRED</span>':days<30?`<span style="color:#f39c12">⏰ ${days} days left</span>`:'<span style="color:#27ae60">✅ Active</span>';
-return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`;}).join('');
+function generateReport() {
+    const period = document.getElementById('reportPeriod').value;
+    const now = new Date(); const cutoff = new Date();
+    if (period === 'daily') cutoff.setDate(now.getDate() - 1);
+    if (period === 'weekly') cutoff.setDate(now.getDate() - 7);
+    if (period === 'monthly') cutoff.setDate(now.getDate() - 30);
+    const filtered = period === 'all' ? sales : sales.filter(s => new Date(s.date) >= cutoff);
+
+    const totalRevenue = filtered.reduce((s, x) => s + x.total, 0);
+    const totalUnits = filtered.reduce((s, x) => s + x.quantity, 0);
+    const totalCost = filtered.reduce((s, x) => { const lp = laptops.find(l => l._id === x.laptopId); return s + (lp?.costPrice || 0) * x.quantity; }, 0);
+    const profit = totalRevenue - totalCost;
+    const profitMargin = totalRevenue > 0 ? ((profit / totalRevenue) * 100).toFixed(1) : 0;
+
+    document.getElementById('reportStats').innerHTML = `
+        <div class="report-card"><h3>📊 Total Sales</h3><div class="value">${filtered.length}</div></div>
+        <div class="report-card"><h3>💰 Revenue</h3><div class="value">${totalRevenue.toLocaleString()} ETB</div></div>
+        <div class="report-card green"><h3>💵 Profit</h3><div class="value">${profit.toLocaleString()} ETB</div></div>
+        <div class="report-card ${profit >= 0 ? 'green' : 'red'}"><h3>📈 Profit Margin</h3><div class="value">${profitMargin}%</div></div>
+        <div class="report-card orange"><h3>📦 Units Sold</h3><div class="value">${totalUnits}</div></div>
+        <div class="report-card"><h3>💸 Total Cost</h3><div class="value">${totalCost.toLocaleString()} ETB</div></div>`;
+
+    const ctx1 = document.getElementById('revenueChart').getContext('2d');
+    if (revenueChart) revenueChart.destroy();
+    revenueChart = new Chart(ctx1, { type: 'bar', data: { labels: filtered.map(s => s.invoiceNo), datasets: [{ label: 'Revenue (ETB)', data: filtered.map(s => s.total), backgroundColor: '#667eea' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Revenue by Invoice' } }, scales: { y: { beginAtZero: true } } } });
+
+    const top = {};
+    filtered.forEach(s => { const k = s.laptopBrand + ' ' + s.laptopModel; top[k] = (top[k] || 0) + s.quantity; });
+    const sorted = Object.entries(top).sort((a, b) => b[1] - a[1]);
+    const ctx2 = document.getElementById('bestSellerChart').getContext('2d');
+    if (bestSellerChart) bestSellerChart.destroy();
+    bestSellerChart = new Chart(ctx2, { type: 'doughnut', data: { labels: sorted.map(x => x[0]), datasets: [{ data: sorted.map(x => x[1]), backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#27ae60', '#f39c12', '#e74c3c'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Best Sellers (Units Sold)' } } } });
+
+    document.getElementById('profitTable').innerHTML = `<div class="panel" style="margin-top:20px"><h2>💰 Profit Analysis by Product</h2>
+        <table><thead><tr><th>Laptop</th><th>Units Sold</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th></tr></thead>
+        <tbody>${sorted.length ? sorted.map(([name, qty]) => {
+            const items = filtered.filter(s => (s.laptopBrand + ' ' + s.laptopModel) === name);
+            const rev = items.reduce((s, x) => s + x.total, 0);
+            const lp = laptops.find(l => (l.brand + ' ' + l.model) === name);
+            const cost = (lp?.costPrice || 0) * qty;
+            const p = rev - cost;
+            const m = rev > 0 ? ((p / rev) * 100).toFixed(1) : 0;
+            return `<tr><td>${name}</td><td>${qty}</td><td>${rev.toLocaleString()}</td><td>${cost.toLocaleString()}</td><td class="${p >= 0 ? 'profit-positive' : 'profit-negative'}">${p.toLocaleString()} ETB</td><td>${m}%</td></tr>`;
+        }).join('') : '<tr><td colspan="6" style="text-align:center;color:#999">No sales data for this period</td></tr>'}</tbody></table></div>`;
 }
 
-function generateReport(){
-const period=document.getElementById('reportPeriod').value;
-const now=new Date();const cutoff=new Date();
-if(period==='daily')cutoff.setDate(now.getDate()-1);
-if(period==='weekly')cutoff.setDate(now.getDate()-7);
-if(period==='monthly')cutoff.setDate(now.getDate()-30);
-const filtered=period==='all'?sales:sales.filter(s=>new Date(s.date)>=cutoff);
-
-const totalRevenue=filtered.reduce((s,x)=>s+x.total,0);
-const totalUnits=filtered.reduce((s,x)=>s+x.quantity,0);
-const totalCost=filtered.reduce((s,x)=>{
-  const lp=laptops.find(l=>l._id===x.laptopId);
-  return s+(lp?.costPrice||0)*x.quantity;
-},0);
-const profit=totalRevenue-totalCost;
-const profitMargin=totalRevenue>0?((profit/totalRevenue)*100).toFixed(1):0;
-
-document.getElementById('reportStats').innerHTML=`
-<div class="report-card"><h3>📊 Total Sales</h3><div class="value">${filtered.length}</div></div>
-<div class="report-card"><h3>💰 Revenue</h3><div class="value">${totalRevenue.toLocaleString()} ETB</div></div>
-<div class="report-card green"><h3>💵 Profit</h3><div class="value">${profit.toLocaleString()} ETB</div></div>
-<div class="report-card ${profit>=0?'green':'red'}"><h3>📈 Profit Margin</h3><div class="value">${profitMargin}%</div></div>
-<div class="report-card orange"><h3>📦 Units Sold</h3><div class="value">${totalUnits}</div></div>
-<div class="report-card"><h3>💸 Total Cost</h3><div class="value">${totalCost.toLocaleString()} ETB</div></div>
-`;
-
-const ctx1=document.getElementById('revenueChart').getContext('2d');
-if(revenueChart)revenueChart.destroy();
-revenueChart=new Chart(ctx1,{
-  type:'bar',
-  data:{
-    labels:filtered.map(s=>s.invoiceNo),
-    datasets:[{label:'Revenue (ETB)',data:filtered.map(s=>s.total),backgroundColor:'#667eea'}]
-  },
-  options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:'Revenue by Invoice'}},scales:{y:{beginAtZero:true}}}
-});
-
-const top={};
-filtered.forEach(s=>{const k=s.laptopBrand+' '+s.laptopModel;top[k]=(top[k]||0)+s.quantity;});
-const sorted=Object.entries(top).sort((a,b)=>b[1]-a[1]);
-const ctx2=document.getElementById('bestSellerChart').getContext('2d');
-if(bestSellerChart)bestSellerChart.destroy();
-bestSellerChart=new Chart(ctx2,{
-  type:'doughnut',
-  data:{
-    labels:sorted.map(x=>x[0]),
-    datasets:[{data:sorted.map(x=>x[1]),backgroundColor:['#667eea','#764ba2','#f093fb','#f5576c','#27ae60','#f39c12','#e74c3c']}]
-  },
-  options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:'Best Sellers (Units Sold)'}}}
-});
-
-document.getElementById('profitTable').innerHTML=`
-<div class="panel" style="margin-top:20px"><h2>💰 Profit Analysis by Product</h2>
-<table><thead><tr><th>Laptop</th><th>Units Sold</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th></tr></thead>
-<tbody>${sorted.length?sorted.map(([name,qty])=>{
-  const items=filtered.filter(s=>(s.laptopBrand+' '+s.laptopModel)===name);
-  const rev=items.reduce((s,x)=>s+x.total,0);
-  const lp=laptops.find(l=>(l.brand+' '+l.model)===name);
-  const cost=(lp?.costPrice||0)*qty;
-  const p=rev-cost;
-  const m=rev>0?((p/rev)*100).toFixed(1):0;
-  return `<tr><td>${name}</td><td>${qty}</td><td>${rev.toLocaleString()}</td><td>${cost.toLocaleString()}</td><td class="${p>=0?'profit-positive':'profit-negative'}">${p.toLocaleString()} ETB</td><td>${m}%</td></tr>`;
-}).join(''):'<tr><td colspan="6" style="text-align:center;color:#999">No sales data for this period</td></tr>'}</tbody></table></div>`;
+function exportPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const period = document.getElementById('reportPeriod').value;
+    doc.setFontSize(18); doc.text('Laptop Shop POS - Sales Report', 14, 20);
+    doc.setFontSize(11); doc.text(`Period: ${period.toUpperCase()}`, 14, 30);
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 37);
+    const now = new Date(); const cutoff = new Date();
+    if (period === 'daily') cutoff.setDate(now.getDate() - 1);
+    if (period === 'weekly') cutoff.setDate(now.getDate() - 7);
+    if (period === 'monthly') cutoff.setDate(now.getDate() - 30);
+    const filtered = period === 'all' ? sales : sales.filter(s => new Date(s.date) >= cutoff);
+    const totalRevenue = filtered.reduce((s, x) => s + x.total, 0);
+    const totalCost = filtered.reduce((s, x) => { const lp = laptops.find(l => l._id === x.laptopId); return s + (lp?.costPrice || 0) * x.quantity; }, 0);
+    const profit = totalRevenue - totalCost;
+    doc.setFontSize(12); doc.text(`Total Sales: ${filtered.length}`, 14, 50);
+    doc.text(`Total Revenue: ${totalRevenue.toLocaleString()} ETB`, 14, 58);
+    doc.text(`Total Cost: ${totalCost.toLocaleString()} ETB`, 14, 66);
+    doc.text(`Profit: ${profit.toLocaleString()} ETB`, 14, 74);
+    doc.setFontSize(10); let y = 85;
+    doc.text('Invoice | Customer | Laptop | Qty | Total', 14, y); y += 8;
+    filtered.forEach(s => { const line = `${s.invoiceNo} | ${s.customerName} | ${s.laptopBrand} ${s.laptopModel} | ${s.quantity} | ${s.total} ETB`; doc.text(line, 14, y); y += 7; if (y > 280) { doc.addPage(); y = 20; } });
+    doc.save(`laptop-shop-report-${period}-${Date.now()}.pdf`);
+    alert('📥 PDF exported successfully!');
 }
 
-function exportPDF(){
-const {jsPDF}=window.jspdf;
-const doc=new jsPDF();
-const period=document.getElementById('reportPeriod').value;
-
-doc.setFontSize(18);
-doc.text('Laptop Shop POS - Sales Report',14,20);
-doc.setFontSize(11);
-doc.text(`Period: ${period.toUpperCase()}`,14,30);
-doc.text(`Generated: ${new Date().toLocaleString()}`,14,37);
-
-const now=new Date();const cutoff=new Date();
-if(period==='daily')cutoff.setDate(now.getDate()-1);
-if(period==='weekly')cutoff.setDate(now.getDate()-7);
-if(period==='monthly')cutoff.setDate(now.getDate()-30);
-const filtered=period==='all'?sales:sales.filter(s=>new Date(s.date)>=cutoff);
-const totalRevenue=filtered.reduce((s,x)=>s+x.total,0);
-const totalCost=filtered.reduce((s,x)=>{const lp=laptops.find(l=>l._id===x.laptopId);return s+(lp?.costPrice||0)*x.quantity;},0);
-const profit=totalRevenue-totalCost;
-
-doc.setFontSize(12);
-doc.text(`Total Sales: ${filtered.length}`,14,50);
-doc.text(`Total Revenue: ${totalRevenue.toLocaleString()} ETB`,14,58);
-doc.text(`Total Cost: ${totalCost.toLocaleString()} ETB`,14,66);
-doc.text(`Profit: ${profit.toLocaleString()} ETB`,14,74);
-
-doc.setFontSize(10);
-let y=85;
-doc.text('Invoice | Customer | Laptop | Qty | Total',14,y);
-y+=8;
-filtered.forEach(s=>{
-  const line=`${s.invoiceNo} | ${s.customerName} | ${s.laptopBrand} ${s.laptopModel} | ${s.quantity} | ${s.total} ETB`;
-  doc.text(line,14,y);
-  y+=7;
-  if(y>280){doc.addPage();y=20;}
-});
-
-doc.save(`laptop-shop-report-${period}-${Date.now()}.pdf`);
-alert('📥 PDF exported successfully!');
+async function addLaptop() {
+    const fd = new FormData();
+    fd.append('brand', document.getElementById('invBrand').value);
+    fd.append('model', document.getElementById('invModel').value);
+    fd.append('price', document.getElementById('invPrice').value);
+    fd.append('quantity', document.getElementById('invQuantity').value);
+    fd.append('warranty', document.getElementById('invWarranty').value + ' years');
+    fd.append('costPrice', document.getElementById('invCost').value);
+    const img = document.getElementById('invImage').files[0];
+    if (img) fd.append('image', img);
+    const res = await fetch(API + '/laptops', { method: 'POST', headers: getAuthHeaders(), body: fd });
+    if (res.ok) { alert('✅ Laptop added!'); loadAll(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
 }
 
-async function addLaptop(){
-const fd=new FormData();
-fd.append('brand',document.getElementById('invBrand').value);
-fd.append('model',document.getElementById('invModel').value);
-fd.append('price',document.getElementById('invPrice').value);
-fd.append('quantity',document.getElementById('invQuantity').value);
-fd.append('warranty',document.getElementById('invWarranty').value+' years');
-fd.append('costPrice',document.getElementById('invCost').value);
-const img=document.getElementById('invImage').files[0];
-if(img)fd.append('image',img);
-await fetch(API+'/laptops',{method:'POST',body:fd});
-alert('✅ Laptop added!');loadAll();
+function openEdit(id) {
+    const laptop = laptops.find(l => l._id === id);
+    if (!laptop) return;
+    document.getElementById('editId').value = id;
+    document.getElementById('editBrand').value = laptop.brand;
+    document.getElementById('editModel').value = laptop.model;
+    document.getElementById('editPrice').value = laptop.price;
+    document.getElementById('editQuantity').value = laptop.quantity;
+    document.getElementById('editWarranty').value = parseInt(laptop.warranty) || 2;
+    document.getElementById('editCost').value = laptop.costPrice || 0;
+    document.getElementById('editImage').value = '';
+    document.getElementById('editModal').classList.add('show');
 }
 
-function openEdit(id){
-const laptop=laptops.find(l=>l._id===id);
-if(!laptop)return;
-document.getElementById('editId').value=id;
-document.getElementById('editBrand').value=laptop.brand;
-document.getElementById('editModel').value=laptop.model;
-document.getElementById('editPrice').value=laptop.price;
-document.getElementById('editQuantity').value=laptop.quantity;
-document.getElementById('editWarranty').value=parseInt(laptop.warranty)||2;
-document.getElementById('editCost').value=laptop.costPrice||0;
-document.getElementById('editImage').value='';
-document.getElementById('editModal').classList.add('show');
+function closeEdit() { document.getElementById('editModal').classList.remove('show'); }
+
+async function saveEdit() {
+    const id = document.getElementById('editId').value;
+    const fd = new FormData();
+    fd.append('brand', document.getElementById('editBrand').value);
+    fd.append('model', document.getElementById('editModel').value);
+    fd.append('price', document.getElementById('editPrice').value);
+    fd.append('quantity', document.getElementById('editQuantity').value);
+    fd.append('warranty', document.getElementById('editWarranty').value + ' years');
+    fd.append('costPrice', document.getElementById('editCost').value);
+    const img = document.getElementById('editImage').files[0];
+    if (img) fd.append('image', img);
+    const res = await fetch(API + '/laptops/' + id, { method: 'PUT', headers: getAuthHeaders(), body: fd });
+    if (res.ok) { alert('✅ Laptop updated!'); closeEdit(); loadAll(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
 }
 
-function closeEdit(){
-document.getElementById('editModal').classList.remove('show');
+async function deleteLaptop(id) {
+    if (!confirm('Delete this laptop?')) return;
+    const res = await fetch(API + '/laptops/' + id, { method: 'DELETE', headers: getAuthHeaders() });
+    if (res.ok) loadAll();
+    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
 }
 
-async function saveEdit(){
-const id=document.getElementById('editId').value;
-const fd=new FormData();
-fd.append('brand',document.getElementById('editBrand').value);
-fd.append('model',document.getElementById('editModel').value);
-fd.append('price',document.getElementById('editPrice').value);
-fd.append('quantity',document.getElementById('editQuantity').value);
-fd.append('warranty',document.getElementById('editWarranty').value+' years');
-fd.append('costPrice',document.getElementById('editCost').value);
-const img=document.getElementById('editImage').files[0];
-if(img)fd.append('image',img);
-await fetch(API+'/laptops/'+id,{method:'PUT',body:fd});
-alert('✅ Laptop updated!');
-closeEdit();
+async function completeSale() {
+    const laptopId = document.getElementById('saleLaptop').value;
+    const customerId = document.getElementById('saleCustomer').value;
+    const qty = parseInt(document.getElementById('saleQty').value);
+    const payment = document.getElementById('salePayment').value;
+    if (!laptopId || !customerId) { alert('Please select laptop and customer'); return; }
+    const laptop = laptops.find(l => l._id === laptopId);
+    const customer = customers.find(c => c._id === customerId);
+    if (laptop.quantity < qty) { alert('❌ Not enough stock!'); return; }
+    const res = await fetch(API + '/sales', { method: 'POST', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ laptopId, customerId, quantity: qty, payment }) });
+    if (res.ok) { alert('✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created\n🔔 Notification auto-created'); loadAll(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+}
+
+async function addCustomer() {
+    const name = document.getElementById('custName').value;
+    const phone = document.getElementById('custPhone').value;
+    const email = document.getElementById('custEmail').value;
+    if (!name) { alert('Name required'); return; }
+    const res = await fetch(API + '/customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, email }) });
+    if (res.ok) { alert('✅ Customer added!'); loadAll(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+}
+
+// 🔐 NEW: User Management Functions
+async function loadUsers() {
+    try {
+        users = await (await fetch(API + '/users', { headers: getAuthHeaders() })).json();
+        renderUsers();
+    } catch (e) { console.error(e); }
+}
+
+function renderUsers() {
+    document.getElementById('usersTable').innerHTML = users.map(u => {
+        const lastLogin = u.lastLogin ? new Date(u.lastLogin).toLocaleString() : 'Never';
+        return `<tr>
+            <td>${u.username}</td>
+            <td>${u.fullName || '-'}</td>
+            <td><span class="role-badge role-${u.role}">${u.role}</span></td>
+            <td class="${u.active ? 'status-active' : 'status-inactive'}">${u.active ? '✅ Active' : '❌ Inactive'}</td>
+            <td>${lastLogin}</td>
+            <td>
+                <button class="btn btn-warning btn-sm" onclick="openEditUser('${u._id}')">✏️</button>
+                ${u.role !== 'admin' ? `<button class="btn btn-danger btn-sm" onclick="deleteUser('${u._id}')">🗑️</button>` : ''}
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+async function createUser() {
+    const username = document.getElementById('newUsername').value.trim();
+    const fullName = document.getElementById('newFullName').value.trim();
+    const password = document.getElementById('newPassword').value;
+    const role = document.getElementById('newRole').value;
+    if (!username || !password) { alert('Username and password required!'); return; }
+    const res = await fetch(API + '/users', { method: 'POST', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ username, fullName, password, role }) });
+    if (res.ok) { alert('✅ User created!'); loadUsers(); document.getElementById('newUsername').value = ''; document.getElementById('newFullName').value = ''; document.getElementById('newPassword').value = ''; }
+    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+}
+
+function openEditUser(id) {
+    const user = users.find(u => u._id === id);
+    if (!user) return;
+    document.getElementById('editUserId').value = id;
+    document.getElementById('editUserFullName').value = user.fullName || '';
+    document.getElementById('editUserRole').value = user.role;
+    document.getElementById('editUserPassword').value = '';
+    document.getElementById('editUserActive').value = user.active.toString();
+    document.getElementById('editUserModal').classList.add('show');
+}
+
+function closeEditUser() { document.getElementById('editUserModal').classList.remove('show'); }
+
+async function saveEditUser() {
+    const id = document.getElementById('editUserId').value;
+    const fullName = document.getElementById('editUserFullName').value;
+    const role = document.getElementById('editUserRole').value;
+    const password = document.getElementById('editUserPassword').value;
+    const active = document.getElementById('editUserActive').value === 'true';
+    const res = await fetch(API + '/users/' + id, { method: 'PUT', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ fullName, role, password, active }) });
+    if (res.ok) { alert('✅ User updated!'); closeEditUser(); loadUsers(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+}
+
+async function deleteUser(id) {
+    if (!confirm('Delete this user?')) return;
+    const res = await fetch(API + '/users/' + id, { method: 'DELETE', headers: getAuthHeaders() });
+    if (res.ok) { alert('✅ User deleted!'); loadUsers(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+}
+
+// 🔐 NEW: Activity Logs
+async function loadActivityLogs() {
+    try {
+        activityLogs = await (await fetch(API + '/activity-logs', { headers: getAuthHeaders() })).json();
+        renderActivityLogs();
+    } catch (e) { console.error(e); }
+}
+
+function renderActivityLogs() {
+    document.getElementById('activityTable').innerHTML = activityLogs.map(log => {
+        const time = new Date(log.createdAt).toLocaleString();
+        let actionClass = 'log-create';
+        if (log.action === 'LOGIN' || log.action === 'LOGOUT') actionClass = 'log-login';
+        else if (log.action === 'SALE_COMPLETED') actionClass = 'log-sale';
+        else if (log.action.includes('DELETED')) actionClass = 'log-delete';
+        return `<tr>
+            <td>${time}</td>
+            <td>${log.username || 'System'}</td>
+            <td><span class="log-action ${actionClass}">${log.action}</span></td>
+            <td>${log.details || '-'}</td>
+        </tr>`;
+    }).join('');
+}
+
+// 🔐 NEW: Change Password
+function openChangePassword() {
+    document.getElementById('changePasswordModal').classList.add('show');
+    document.getElementById('passwordMsg').style.display = 'none';
+}
+
+function closeChangePassword() {
+    document.getElementById('changePasswordModal').classList.remove('show');
+    document.getElementById('currentPassword').value = '';
+    document.getElementById('newPasswordChange').value = '';
+    document.getElementById('confirmPassword').value = '';
+}
+
+async function changePassword() {
+    const currentPassword = document.getElementById('currentPassword').value;
+    const newPassword = document.getElementById('newPasswordChange').value;
+    const confirmPassword = document.getElementById('confirmPassword').value;
+    const msg = document.getElementById('passwordMsg');
+
+    if (!currentPassword || !newPassword) { msg.textContent = '❌ All fields required!'; msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
+    if (newPassword.length < 6) { msg.textContent = '❌ Password must be at least 6 characters!'; msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
+    if (newPassword !== confirmPassword) { msg.textContent = '❌ Passwords do not match!'; msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
+
+    const res = await fetch(API + '/auth/change-password', { method: 'POST', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPassword, newPassword }) });
+    const data = await res.json();
+
+    if (res.ok) { msg.textContent = '✅ ' + data.message; msg.style.background = '#e8fde8'; msg.style.color = '#27ae60'; msg.style.display = 'block'; setTimeout(closeChangePassword, 2000); }
+    else { msg.textContent = '❌ ' + (data.error || 'Failed'); msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; }
+}
+
+// 🔐 NEW: Logout
+async function logout() {
+    try {
+        await fetch(API + '/auth/logout', { method: 'POST', headers: getAuthHeaders() });
+    } catch (e) { console.error(e); }
+    localStorage.removeItem('token');
+    sessionStorage.removeItem('token');
+    localStorage.removeItem('user');
+    sessionStorage.removeItem('user');
+    window.location.href = '/login.html';
+}
+
+// 🔐 NEW: Initialize
+checkAuth();
 loadAll();
-}
-
-async function deleteLaptop(id){
-if(!confirm('Delete this laptop?'))return;
-await fetch(API+'/laptops/'+id,{method:'DELETE'});loadAll();
-}
-
-async function completeSale(){
-const laptopId=document.getElementById('saleLaptop').value;
-const customerId=document.getElementById('saleCustomer').value;
-const qty=parseInt(document.getElementById('saleQty').value);
-const payment=document.getElementById('salePayment').value;
-if(!laptopId||!customerId){alert('Please select laptop and customer');return;}
-const laptop=laptops.find(l=>l._id===laptopId);
-const customer=customers.find(c=>c._id===customerId);
-if(laptop.quantity<qty){alert('❌ Not enough stock!');return;}
-await fetch(API+'/sales',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({laptopId,customerId,quantity:qty,payment})});
-alert('✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created\n🔔 Notification auto-created');
-loadAll();
-}
-
-async function addCustomer(){
-const name=document.getElementById('custName').value;
-const phone=document.getElementById('custPhone').value;
-const email=document.getElementById('custEmail').value;
-if(!name){alert('Name required');return;}
-await fetch(API+'/customers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone,email})});
-alert('✅ Customer added!');loadAll();
-}
-
-loadAll();
-setInterval(loadAll,30000);
+setInterval(loadAll, 30000);
 </script>
 </body>
 </html>
