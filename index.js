@@ -6,6 +6,7 @@ const cors = require('cors');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const nodemailer = require('nodemailer');
 require('dotenv').config();
 
 const app = express();
@@ -24,7 +25,7 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
-// 🔐 NEW: JWT Secret
+// 🔐 JWT Secret
 const JWT_SECRET = process.env.JWT_SECRET || 'laptop-shop-secret-key-2026';
 const JWT_EXPIRES = '7d';
 
@@ -80,7 +81,7 @@ const notificationSchema = new mongoose.Schema({
 });
 const Notification = mongoose.model('Notification', notificationSchema);
 
-// 🔐 NEW: User Schema
+// 🔐 User Schema
 const userSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true },
   password: { type: String, required: true },
@@ -92,7 +93,7 @@ const userSchema = new mongoose.Schema({
 });
 const User = mongoose.model('User', userSchema);
 
-// 🔐 NEW: Activity Log Schema
+// 🔐 Activity Log Schema
 const activityLogSchema = new mongoose.Schema({
   userId: mongoose.Schema.Types.ObjectId,
   username: String,
@@ -102,6 +103,35 @@ const activityLogSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 const ActivityLog = mongoose.model('ActivityLog', activityLogSchema);
+
+// 📧 NEW: Email Settings Schema
+const emailSettingsSchema = new mongoose.Schema({
+  smtpHost: { type: String, default: 'smtp.gmail.com' },
+  smtpPort: { type: Number, default: 587 },
+  smtpUser: String,
+  smtpPass: String,
+  fromEmail: String,
+  fromName: { type: String, default: 'Laptop Shop POS' },
+  enabled: { type: Boolean, default: false },
+  sendInvoice: { type: Boolean, default: true },
+  sendWarrantyAlert: { type: Boolean, default: true },
+  sendDailyReport: { type: Boolean, default: true },
+  sendWelcomeEmail: { type: Boolean, default: true },
+  adminEmail: String,
+  updatedAt: { type: Date, default: Date.now }
+});
+const EmailSettings = mongoose.model('EmailSettings', emailSettingsSchema);
+
+// 📧 NEW: Email Log Schema
+const emailLogSchema = new mongoose.Schema({
+  to: String,
+  subject: String,
+  type: { type: String, enum: ['invoice', 'warranty_alert', 'daily_report', 'welcome', 'test'] },
+  status: { type: String, enum: ['sent', 'failed', 'pending'], default: 'pending' },
+  error: String,
+  sentAt: { type: Date, default: Date.now }
+});
+const EmailLog = mongoose.model('EmailLog', emailLogSchema);
 
 // ==================== HELPERS ====================
 
@@ -131,6 +161,9 @@ async function checkWarrantyExpiry() {
     for (const w of expiring) {
       await createNotification('warranty_expiry', '⏰ Warranty Expiring Soon',
         `${w.customerName} - ${w.laptopModel} warranty expires on ${new Date(w.expiresAt).toLocaleDateString()}`, '⏰', w._id);
+      
+      // 📧 NEW: Send email alert
+      await sendWarrantyExpiryEmail(w);
     }
   } catch (err) { console.error('❌ Warranty check error:', err.message); }
 }
@@ -138,14 +171,14 @@ async function checkWarrantyExpiry() {
 setInterval(checkWarrantyExpiry, 3600000);
 setTimeout(checkWarrantyExpiry, 5000);
 
-// 🔐 NEW: Log Activity Helper
+// 🔐 Log Activity Helper
 async function logActivity(userId, username, action, details = '', ip = '') {
   try {
     await new ActivityLog({ userId, username, action, details, ip }).save();
   } catch (err) { console.error('❌ Activity log error:', err.message); }
 }
 
-// 🔐 NEW: Auth Middleware
+// 🔐 Auth Middleware
 function authenticate(req, res, next) {
   const token = req.headers.authorization?.split(' ')[1] || req.cookies?.token;
   if (!token) return res.status(401).json({ error: 'No token provided' });
@@ -158,7 +191,7 @@ function authenticate(req, res, next) {
   }
 }
 
-// 🔐 NEW: Role Middleware
+// 🔐 Role Middleware
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
@@ -168,7 +201,7 @@ function requireRole(...roles) {
   };
 }
 
-// 🔐 NEW: Auto-create initial admin
+// 🔐 Auto-create initial admin
 async function createInitialAdmin() {
   try {
     const adminExists = await User.findOne({ role: 'admin' });
@@ -182,15 +215,315 @@ async function createInitialAdmin() {
       }).save();
       console.log('🔐 Initial admin user created (username: admin, password: admin123)');
     }
+    
+    // 📧 NEW: Create default email settings
+    const emailSettingsExist = await EmailSettings.findOne();
+    if (!emailSettingsExist) {
+      await new EmailSettings({}).save();
+      console.log('📧 Default email settings created');
+    }
   } catch (err) { console.error('❌ Admin creation error:', err.message); }
 }
 createInitialAdmin();
 
 const upload = multer({ storage: multer.memoryStorage() });
 
+// ==================== 📧 EMAIL FUNCTIONS ====================
+
+// 📧 NEW: Get transporter
+async function getTransporter() {
+  const settings = await EmailSettings.findOne();
+  if (!settings || !settings.enabled || !settings.smtpUser || !settings.smtpPass) {
+    return null;
+  }
+  return nodemailer.createTransport({
+    host: settings.smtpHost,
+    port: settings.smtpPort,
+    secure: false,
+    auth: {
+      user: settings.smtpUser,
+      pass: settings.smtpPass
+    }
+  });
+}
+
+// 📧 NEW: Log email
+async function logEmail(to, subject, type, status, error = '') {
+  try {
+    await new EmailLog({ to, subject, type, status, error }).save();
+  } catch (err) { console.error('❌ Email log error:', err.message); }
+}
+
+// 📧 NEW: Send Invoice Email
+async function sendInvoiceEmail(sale, customer) {
+  try {
+    const settings = await EmailSettings.findOne();
+    if (!settings || !settings.enabled || !settings.sendInvoice) return;
+    if (!customer.email) return;
+    
+    const transporter = await getTransporter();
+    if (!transporter) return;
+    
+    const mailOptions = {
+      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
+      to: customer.email,
+      subject: `🧾 Invoice ${sale.invoiceNo} - Laptop Shop POS`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 20px; border-radius: 10px 10px 0 0; text-align: center;">
+            <h1>💻 Laptop Shop POS</h1>
+            <h2>Invoice: ${sale.invoiceNo}</h2>
+          </div>
+          <div style="padding: 20px; background: #f9f9f9;">
+            <p>Dear <strong>${customer.name}</strong>,</p>
+            <p>Thank you for your purchase! Here are your invoice details:</p>
+            <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+              <tr style="background: #667eea; color: white;">
+                <th style="padding: 10px; text-align: left;">Item</th>
+                <th style="padding: 10px;">Qty</th>
+                <th style="padding: 10px;">Price</th>
+                <th style="padding: 10px;">Total</th>
+              </tr>
+              <tr>
+                <td style="padding: 10px; border-bottom: 1px solid #ddd;">${sale.laptopBrand} ${sale.laptopModel}</td>
+                <td style="padding: 10px; border-bottom: 1px solid #ddd; text-align: center;">${sale.quantity}</td>
+                <td style="padding: 10px; border-bottom: 1px solid #ddd;">${sale.unitPrice.toLocaleString()} ETB</td>
+                <td style="padding: 10px; border-bottom: 1px solid #ddd;">${sale.total.toLocaleString()} ETB</td>
+              </tr>
+            </table>
+            <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0;">
+              <p><strong>Payment Method:</strong> ${sale.payment}</p>
+              <p><strong>Payment Status:</strong> ${sale.paymentStatus}</p>
+              <p><strong>Date:</strong> ${new Date(sale.date).toLocaleDateString()}</p>
+            </div>
+            <div style="background: #27ae60; color: white; padding: 15px; border-radius: 8px; text-align: center; font-size: 1.2em;">
+              <strong>Total: ${sale.total.toLocaleString()} ETB</strong>
+            </div>
+            <p style="margin-top: 20px; color: #666;">Your warranty has been automatically activated. 🛡️</p>
+            <p style="color: #999; font-size: 0.9em;">Thank you for shopping with Laptop Shop POS!</p>
+          </div>
+        </div>
+      `
+    };
+    
+    const info = await transporter.sendMail(mailOptions);
+    await logEmail(customer.email, mailOptions.subject, 'invoice', 'sent');
+    console.log(`📧 Invoice email sent to ${customer.email}: ${info.messageId}`);
+  } catch (err) {
+    await logEmail(customer?.email || '', 'Invoice', 'invoice', 'failed', err.message);
+    console.error('❌ Invoice email error:', err.message);
+  }
+}
+
+// 📧 NEW: Send Warranty Expiry Email
+async function sendWarrantyExpiryEmail(warranty) {
+  try {
+    const settings = await EmailSettings.findOne();
+    if (!settings || !settings.enabled || !settings.sendWarrantyAlert) return;
+    if (!settings.adminEmail) return;
+    
+    const transporter = await getTransporter();
+    if (!transporter) return;
+    
+    const mailOptions = {
+      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
+      to: settings.adminEmail,
+      subject: `⏰ Warranty Expiring Soon - ${warranty.laptopModel}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <div style="background: #f39c12; color: white; padding: 20px; border-radius: 10px 10px 0 0; text-align: center;">
+            <h1>⏰ Warranty Expiry Alert</h1>
+          </div>
+          <div style="padding: 20px; background: #f9f9f9;">
+            <p>The following warranty is expiring soon:</p>
+            <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0;">
+              <p><strong>Customer:</strong> ${warranty.customerName}</p>
+              <p><strong>Laptop:</strong> ${warranty.laptopModel}</p>
+              <p><strong>Serial:</strong> ${warranty.serial}</p>
+              <p><strong>Expires:</strong> ${new Date(warranty.expiresAt).toLocaleDateString()}</p>
+            </div>
+            <p style="color: #666;">Please contact the customer for warranty renewal.</p>
+          </div>
+        </div>
+      `
+    };
+    
+    const info = await transporter.sendMail(mailOptions);
+    await logEmail(settings.adminEmail, mailOptions.subject, 'warranty_alert', 'sent');
+    console.log(`📧 Warranty alert sent to admin: ${info.messageId}`);
+  } catch (err) {
+    console.error('❌ Warranty email error:', err.message);
+  }
+}
+
+// 📧 NEW: Send Daily Report Email
+async function sendDailyReport() {
+  try {
+    const settings = await EmailSettings.findOne();
+    if (!settings || !settings.enabled || !settings.sendDailyReport) return;
+    if (!settings.adminEmail) return;
+    
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const today = new Date();
+    
+    const dailySales = await Sale.find({
+      date: { $gte: yesterday, $lt: today }
+    });
+    
+    if (dailySales.length === 0) return;
+    
+    const transporter = await getTransporter();
+    if (!transporter) return;
+    
+    const totalRevenue = dailySales.reduce((s, x) => s + x.total, 0);
+    
+    const mailOptions = {
+      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
+      to: settings.adminEmail,
+      subject: `📊 Daily Sales Report - ${yesterday.toLocaleDateString()}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 20px; border-radius: 10px 10px 0 0; text-align: center;">
+            <h1>📊 Daily Sales Report</h1>
+            <p>${yesterday.toLocaleDateString()}</p>
+          </div>
+          <div style="padding: 20px; background: #f9f9f9;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 20px 0;">
+              <div style="background: #667eea; color: white; padding: 15px; border-radius: 8px; text-align: center;">
+                <div style="font-size: 0.9em;">Total Sales</div>
+                <div style="font-size: 1.5em; font-weight: bold;">${dailySales.length}</div>
+              </div>
+              <div style="background: #27ae60; color: white; padding: 15px; border-radius: 8px; text-align: center;">
+                <div style="font-size: 0.9em;">Revenue</div>
+                <div style="font-size: 1.5em; font-weight: bold;">${totalRevenue.toLocaleString()} ETB</div>
+              </div>
+            </div>
+            <h3>Recent Sales:</h3>
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr style="background: #f0f0f0;">
+                <th style="padding: 8px; text-align: left;">Invoice</th>
+                <th style="padding: 8px;">Customer</th>
+                <th style="padding: 8px;">Total</th>
+              </tr>
+              ${dailySales.slice(0, 10).map(s => `
+                <tr>
+                  <td style="padding: 8px; border-bottom: 1px solid #ddd;">${s.invoiceNo}</td>
+                  <td style="padding: 8px; border-bottom: 1px solid #ddd;">${s.customerName}</td>
+                  <td style="padding: 8px; border-bottom: 1px solid #ddd;">${s.total.toLocaleString()} ETB</td>
+                </tr>
+              `).join('')}
+            </table>
+          </div>
+        </div>
+      `
+    };
+    
+    const info = await transporter.sendMail(mailOptions);
+    await logEmail(settings.adminEmail, mailOptions.subject, 'daily_report', 'sent');
+    console.log(`📧 Daily report sent to admin: ${info.messageId}`);
+  } catch (err) {
+    console.error('❌ Daily report email error:', err.message);
+  }
+}
+
+// 📧 NEW: Send Welcome Email
+async function sendWelcomeEmail(customer) {
+  try {
+    const settings = await EmailSettings.findOne();
+    if (!settings || !settings.enabled || !settings.sendWelcomeEmail) return;
+    if (!customer.email) return;
+    
+    const transporter = await getTransporter();
+    if (!transporter) return;
+    
+    const mailOptions = {
+      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
+      to: customer.email,
+      subject: `🎉 Welcome to Laptop Shop POS!`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <div style="background: linear-gradient(135deg, #27ae60, #2ecc71); color: white; padding: 20px; border-radius: 10px 10px 0 0; text-align: center;">
+            <h1>🎉 Welcome!</h1>
+          </div>
+          <div style="padding: 20px; background: #f9f9f9;">
+            <p>Dear <strong>${customer.name}</strong>,</p>
+            <p>Welcome to Laptop Shop POS! We're excited to have you as our customer.</p>
+            <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0;">
+              <p>✅ Quality laptops with warranty</p>
+              <p>✅ Excellent customer service</p>
+              <p>✅ Competitive prices</p>
+              <p>✅ After-sales support</p>
+            </div>
+            <p>Thank you for choosing us!</p>
+            <p style="color: #666;">Best regards,<br>Laptop Shop POS Team</p>
+          </div>
+        </div>
+      `
+    };
+    
+    const info = await transporter.sendMail(mailOptions);
+    await logEmail(customer.email, mailOptions.subject, 'welcome', 'sent');
+    console.log(`📧 Welcome email sent to ${customer.email}: ${info.messageId}`);
+  } catch (err) {
+    console.error('❌ Welcome email error:', err.message);
+  }
+}
+
+// 📧 NEW: Send Test Email
+async function sendTestEmail(to) {
+  try {
+    const settings = await EmailSettings.findOne();
+    if (!settings || !settings.enabled) return { success: false, error: 'Email not enabled' };
+    
+    const transporter = await getTransporter();
+    if (!transporter) return { success: false, error: 'SMTP not configured' };
+    
+    const mailOptions = {
+      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
+      to: to,
+      subject: '🧪 Test Email - Laptop Shop POS',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <div style="background: #17a2b8; color: white; padding: 20px; border-radius: 10px; text-align: center;">
+            <h1>🧪 Test Email</h1>
+          </div>
+          <div style="padding: 20px; background: #f9f9f9;">
+            <p>This is a test email from Laptop Shop POS.</p>
+            <p>If you received this, your email configuration is working correctly! ✅</p>
+            <p style="color: #666;">Sent at: ${new Date().toLocaleString()}</p>
+          </div>
+        </div>
+      `
+    };
+    
+    const info = await transporter.sendMail(mailOptions);
+    await logEmail(to, mailOptions.subject, 'test', 'sent');
+    return { success: true, messageId: info.messageId };
+  } catch (err) {
+    await logEmail(to, 'Test Email', 'test', 'failed', err.message);
+    return { success: false, error: err.message };
+  }
+}
+
+// 📧 NEW: Schedule daily report (every day at 8 AM)
+function scheduleDailyReport() {
+  const now = new Date();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(8, 0, 0, 0);
+  const msUntil8AM = tomorrow - now;
+  
+  setTimeout(() => {
+    sendDailyReport();
+    // Schedule for next day
+    setInterval(sendDailyReport, 24 * 60 * 60 * 1000);
+  }, msUntil8AM);
+}
+scheduleDailyReport();
+
 // ==================== AUTH ENDPOINTS ====================
 
-// 🔐 NEW: Login
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -220,7 +553,6 @@ app.post('/api/auth/login', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🔐 NEW: Logout
 app.post('/api/auth/logout', authenticate, async (req, res) => {
   try {
     await logActivity(req.user.id, req.user.username, 'LOGOUT', 'User logged out', req.ip);
@@ -228,7 +560,6 @@ app.post('/api/auth/logout', authenticate, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🔐 NEW: Get current user
 app.get('/api/auth/me', authenticate, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
@@ -236,7 +567,6 @@ app.get('/api/auth/me', authenticate, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🔐 NEW: Change password
 app.post('/api/auth/change-password', authenticate, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -256,9 +586,8 @@ app.post('/api/auth/change-password', authenticate, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ==================== USER MANAGEMENT (Admin only) ====================
+// ==================== USER MANAGEMENT ====================
 
-// 🔐 NEW: Get all users
 app.get('/api/users', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const users = await User.find().select('-password').sort({ createdAt: -1 });
@@ -266,7 +595,6 @@ app.get('/api/users', authenticate, requireRole('admin'), async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🔐 NEW: Create user
 app.post('/api/users', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const { username, password, fullName, role } = req.body;
@@ -285,7 +613,6 @@ app.post('/api/users', authenticate, requireRole('admin'), async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🔐 NEW: Update user
 app.put('/api/users/:id', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const { fullName, role, active, password } = req.body;
@@ -298,7 +625,6 @@ app.put('/api/users/:id', authenticate, requireRole('admin'), async (req, res) =
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🔐 NEW: Delete user
 app.delete('/api/users/:id', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
@@ -311,10 +637,75 @@ app.delete('/api/users/:id', authenticate, requireRole('admin'), async (req, res
 
 // ==================== ACTIVITY LOGS ====================
 
-// 🔐 NEW: Get activity logs
 app.get('/api/activity-logs', authenticate, async (req, res) => {
   try {
     const logs = await ActivityLog.find().sort({ createdAt: -1 }).limit(100);
+    res.json(logs);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ==================== 📧 EMAIL SETTINGS ENDPOINTS ====================
+
+// 📧 NEW: Get email settings
+app.get('/api/email-settings', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    const settings = await EmailSettings.findOne();
+    if (!settings) {
+      const newSettings = new EmailSettings({});
+      await newSettings.save();
+      return res.json(newSettings);
+    }
+    res.json(settings);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 📧 NEW: Update email settings
+app.put('/api/email-settings', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    const { smtpHost, smtpPort, smtpUser, smtpPass, fromEmail, fromName, enabled, sendInvoice, sendWarrantyAlert, sendDailyReport, sendWelcomeEmail, adminEmail } = req.body;
+    
+    const settings = await EmailSettings.findOne();
+    if (settings) {
+      settings.smtpHost = smtpHost || settings.smtpHost;
+      settings.smtpPort = smtpPort || settings.smtpPort;
+      settings.smtpUser = smtpUser || settings.smtpUser;
+      settings.smtpPass = smtpPass || settings.smtpPass;
+      settings.fromEmail = fromEmail || settings.fromEmail;
+      settings.fromName = fromName || settings.fromName;
+      settings.enabled = enabled !== undefined ? enabled : settings.enabled;
+      settings.sendInvoice = sendInvoice !== undefined ? sendInvoice : settings.sendInvoice;
+      settings.sendWarrantyAlert = sendWarrantyAlert !== undefined ? sendWarrantyAlert : settings.sendWarrantyAlert;
+      settings.sendDailyReport = sendDailyReport !== undefined ? sendDailyReport : settings.sendDailyReport;
+      settings.sendWelcomeEmail = sendWelcomeEmail !== undefined ? sendWelcomeEmail : settings.sendWelcomeEmail;
+      settings.adminEmail = adminEmail || settings.adminEmail;
+      settings.updatedAt = new Date();
+      await settings.save();
+    }
+    
+    await logActivity(req.user.id, req.user.username, 'EMAIL_SETTINGS_UPDATED', 'Email settings updated', req.ip);
+    res.json(settings);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 📧 NEW: Test email
+app.post('/api/email/test', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    const { to } = req.body;
+    if (!to) return res.status(400).json({ error: 'Email address required' });
+    
+    const result = await sendTestEmail(to);
+    if (result.success) {
+      res.json({ message: 'Test email sent successfully!', messageId: result.messageId });
+    } else {
+      res.status(500).json({ error: result.error });
+    }
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 📧 NEW: Get email logs
+app.get('/api/email-logs', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    const logs = await EmailLog.find().sort({ sentAt: -1 }).limit(50);
     res.json(logs);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -395,6 +786,10 @@ app.post('/api/customers', async (req, res) => {
   try {
     const customer = new Customer(req.body);
     await customer.save();
+    
+    // 📧 NEW: Send welcome email
+    await sendWelcomeEmail(customer);
+    
     res.json(customer);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -445,6 +840,9 @@ app.post('/api/sales', authenticate, async (req, res) => {
     
     await checkLowStock(laptop);
     await logActivity(req.user.id, req.user.username, 'SALE_COMPLETED', `Invoice: ${invoiceNo}, Total: ${sale.total} ETB`, req.ip);
+    
+    // 📧 NEW: Send invoice email
+    await sendInvoiceEmail(sale, customer);
     
     res.json({ sale, invoice: invoiceNo, warranty: warranty.serial });
   } catch (err) { res.status(500).json({ error: err.message }); }
