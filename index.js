@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
 const cors = require('cors');
+const crypto = require('crypto');
 require('dotenv').config();
 
 const app = express();
@@ -54,6 +55,8 @@ const saleSchema = new mongoose.Schema({
   unitPrice: Number,
   total: Number,
   payment: String,
+  paymentStatus: { type: String, default: 'pending' },
+  paymentRef: String,
   date: { type: Date, default: Date.now }
 });
 const Sale = mongoose.model('Sale', saleSchema);
@@ -71,9 +74,21 @@ const warrantySchema = new mongoose.Schema({
 });
 const Warranty = mongoose.model('Warranty', warrantySchema);
 
+// 🆕 NEW: Payment Schema
+const paymentSchema = new mongoose.Schema({
+  saleId: mongoose.Schema.Types.ObjectId,
+  amount: Number,
+  method: { type: String, enum: ['cash', 'telebirr', 'chapa', 'bank'] },
+  status: { type: String, enum: ['pending', 'completed', 'failed'], default: 'pending' },
+  reference: String,
+  phone: String,
+  createdAt: { type: Date, default: Date.now }
+});
+const Payment = mongoose.model('Payment', paymentSchema);
+
 // 🆕 NEW: Notification Schema
 const notificationSchema = new mongoose.Schema({
-  type: { type: String, enum: ['sale', 'low_stock', 'warranty_expiry', 'info'], required: true },
+  type: { type: String, enum: ['sale', 'low_stock', 'warranty_expiry', 'info', 'payment'], required: true },
   title: { type: String, required: true },
   message: { type: String, required: true },
   icon: { type: String, default: '🔔' },
@@ -257,7 +272,8 @@ app.post('/api/sales', async (req, res) => {
     const sale = new Sale({
       invoiceNo, customerId: customer._id, customerName: customer.name,
       laptopId: laptop._id, laptopBrand: laptop.brand, laptopModel: laptop.model,
-      quantity: Number(quantity), unitPrice: laptop.price, total: laptop.price * Number(quantity), payment
+      quantity: Number(quantity), unitPrice: laptop.price, total: laptop.price * Number(quantity), payment,
+      paymentStatus: payment === 'cash' ? 'completed' : 'pending'
     });
     await sale.save();
     
@@ -299,9 +315,62 @@ app.get('/api/warranties', async (req, res) => {
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🆕 NEW: NOTIFICATIONS API
+// ==================== PAYMENTS ====================
 
-// Get all notifications
+// 🆕 NEW: Initialize payment
+app.post('/api/payments/initiate', async (req, res) => {
+  try {
+    const { saleId, amount, method, phone } = req.body;
+    const sale = await Sale.findById(saleId);
+    if (!sale) return res.status(404).json({ error: 'Sale not found' });
+    
+    const reference = 'PAY-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex');
+    
+    const payment = new Payment({
+      saleId, amount, method, reference, phone,
+      status: method === 'cash' ? 'completed' : 'pending'
+    });
+    await payment.save();
+    
+    if (method !== 'cash') {
+      setTimeout(async () => {
+        try {
+          payment.status = 'completed';
+          await payment.save();
+          sale.paymentStatus = 'completed';
+          sale.paymentRef = reference;
+          await sale.save();
+          await createNotification('payment', '💳 Payment Confirmed',
+            `Payment of ${amount.toLocaleString()} ETB via ${method} confirmed for ${sale.invoiceNo}`, '✅', sale._id);
+        } catch (e) { console.error(e); }
+      }, 3000);
+    } else {
+      sale.paymentStatus = 'completed';
+      sale.paymentRef = reference;
+      await sale.save();
+    }
+    
+    res.json({ payment, reference, message: method === 'cash' ? 'Payment completed' : 'Payment processing...' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 🆕 NEW: Check payment status
+app.get('/api/payments/:reference', async (req, res) => {
+  try {
+    const payment = await Payment.findOne({ reference: req.params.reference });
+    if (!payment) return res.status(404).json({ error: 'Payment not found' });
+    res.json(payment);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 🆕 NEW: Get all payments
+app.get('/api/payments', async (req, res) => {
+  try { res.json(await Payment.find().sort({ createdAt: -1 })); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ==================== NOTIFICATIONS ====================
+
 app.get('/api/notifications', async (req, res) => {
   try {
     const notifications = await Notification.find().sort({ createdAt: -1 }).limit(50);
@@ -309,7 +378,6 @@ app.get('/api/notifications', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Get unread count
 app.get('/api/notifications/unread-count', async (req, res) => {
   try {
     const count = await Notification.countDocuments({ read: false });
@@ -317,7 +385,6 @@ app.get('/api/notifications/unread-count', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Mark as read
 app.put('/api/notifications/:id/read', async (req, res) => {
   try {
     const notification = await Notification.findByIdAndUpdate(
@@ -329,7 +396,6 @@ app.put('/api/notifications/:id/read', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Mark all as read
 app.put('/api/notifications/mark-all-read', async (req, res) => {
   try {
     await Notification.updateMany({ read: false }, { read: true });
@@ -337,7 +403,6 @@ app.put('/api/notifications/mark-all-read', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// Delete read notifications
 app.delete('/api/notifications/read', async (req, res) => {
   try {
     await Notification.deleteMany({ read: true });
