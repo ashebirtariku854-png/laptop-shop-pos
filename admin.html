@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Laptop Shop - Admin</title>
+<!-- 🆕 NEW: Chart.js for graphs -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- 🆕 NEW: jsPDF for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
 body{background:#f5f7fa;min-height:100vh}
@@ -31,6 +35,7 @@ body{background:#f5f7fa;min-height:100vh}
 .btn-danger{background:#e74c3c;color:white}
 .btn-success{background:#27ae60;color:white}
 .btn-warning{background:#f39c12;color:white}
+.btn-info{background:#17a2b8;color:white}
 .btn-sm{padding:6px 12px;font-size:0.85em}
 table{width:100%;border-collapse:collapse;margin-top:15px}
 th,td{padding:12px;text-align:left;border-bottom:1px solid #e0e0e0;font-size:0.9em}
@@ -53,6 +58,20 @@ tr:hover{background:#f8f9fa}
 .modal-actions{display:flex;gap:10px;margin-top:20px}
 .modal-actions .btn{flex:1}
 .laptop-thumb{width:50px;height:50px;object-fit:cover;border-radius:8px}
+
+/* 🆕 NEW: Advanced Reports Styles */
+.report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:20px}
+.report-card{background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:20px;border-radius:12px}
+.report-card h3{font-size:0.85em;opacity:0.9;margin-bottom:8px}
+.report-card .value{font-size:1.8em;font-weight:bold}
+.report-card.green{background:linear-gradient(135deg,#27ae60,#2ecc71)}
+.report-card.red{background:linear-gradient(135deg,#e74c3c,#c0392b)}
+.report-card.orange{background:linear-gradient(135deg,#f39c12,#e67e22)}
+.chart-container{position:relative;height:280px;margin:20px 0;background:white;padding:15px;border-radius:12px}
+.report-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
+.report-actions select{padding:10px;border:2px solid #e0e0e0;border-radius:8px;font-size:1em}
+.profit-positive{color:#27ae60;font-weight:bold}
+.profit-negative{color:#e74c3c;font-weight:bold}
 </style>
 </head>
 <body>
@@ -135,13 +154,23 @@ tr:hover{background:#f8f9fa}
 <div class="panel"><h2>🛡️ Warranty Tracking (Auto-Expiry Alerts)</h2><table><thead><tr><th>Customer</th><th>Laptop</th><th>Serial</th><th>Expires</th><th>Status</th></tr></thead><tbody id="warrantyTable"></tbody></table></div>
 </div>
 
+<!-- 🔄 UPDATED: Advanced Reports Tab -->
 <div id="reports" class="tab-content hidden">
 <div class="panel">
-<h2>📈 Auto Reports</h2>
-<div class="form-row">
-<div class="form-group"><label>Period</label><select id="reportPeriod" onchange="generateReport()"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
+<h2>📈 Advanced Reports</h2>
+<div class="report-actions">
+<select id="reportPeriod" onchange="generateReport()">
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="all">All Time</option>
+</select>
+<button class="btn btn-info" onclick="exportPDF()">📥 Export PDF</button>
 </div>
-<div id="reportContent"></div>
+<div class="report-grid" id="reportStats"></div>
+<div class="chart-container"><canvas id="revenueChart"></canvas></div>
+<div class="chart-container"><canvas id="bestSellerChart"></canvas></div>
+<div id="profitTable"></div>
 </div>
 </div>
 
@@ -173,6 +202,7 @@ tr:hover{background:#f8f9fa}
 <script>
 const API='/api';
 let laptops=[],sales=[],customers=[],warranties=[];
+let revenueChart=null,bestSellerChart=null;
 
 const user=JSON.parse(sessionStorage.getItem('user')||'null');
 if(!user){window.location.href='/login.html';}
@@ -184,6 +214,8 @@ document.querySelectorAll('.tab-content').forEach(t=>t.classList.add('hidden'));
 document.getElementById(name).classList.remove('hidden');
 document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
 event.target.classList.add('active');
+// 🆕 NEW: Auto-generate report when Reports tab is opened
+if(name==='reports')generateReport();
 }
 
 async function loadAll(){
@@ -197,7 +229,7 @@ renderAll();
 }
 
 function renderAll(){
-renderStats();renderLaptops();renderSales();renderCustomers();renderWarranties();renderAlerts();renderReport();
+renderStats();renderLaptops();renderSales();renderCustomers();renderWarranties();renderAlerts();
 }
 
 function renderStats(){
@@ -249,25 +281,122 @@ document.getElementById('warrantyTable').innerHTML=warranties.map(w=>{const d=ne
 return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`;}).join('');
 }
 
-function renderReport(){
+// 🔄 UPDATED: Advanced Report Generation
+function generateReport(){
 const period=document.getElementById('reportPeriod').value;
 const now=new Date();const cutoff=new Date();
 if(period==='daily')cutoff.setDate(now.getDate()-1);
 if(period==='weekly')cutoff.setDate(now.getDate()-7);
 if(period==='monthly')cutoff.setDate(now.getDate()-30);
-const filtered=sales.filter(s=>new Date(s.date)>=cutoff);
-const total=filtered.reduce((s,x)=>s+x.total,0);
-const items=filtered.reduce((s,x)=>s+x.quantity,0);
-const top={};filtered.forEach(s=>{const k=s.laptopBrand+' '+s.laptopModel;top[k]=(top[k]||0)+s.quantity;});
-const topSeller=Object.entries(top).sort((a,b)=>b[1]-a[1])[0];
-document.getElementById('reportContent').innerHTML=`
-<div class="alert-box alert-info"><strong>📊 ${period.toUpperCase()} REPORT</strong><br>
-Total Sales: <strong>${filtered.length}</strong><br>
-Units Sold: <strong>${items}</strong><br>
-Total Revenue: <strong>${total.toLocaleString()} ETB</strong><br>
-${topSeller?`Top Seller: <strong>${topSeller[0]}</strong> (${topSeller[1]} units)`:''}</div>`;
+const filtered=period==='all'?sales:sales.filter(s=>new Date(s.date)>=cutoff);
+
+// 💰 Profit Calculation
+const totalRevenue=filtered.reduce((s,x)=>s+x.total,0);
+const totalUnits=filtered.reduce((s,x)=>s+x.quantity,0);
+const totalCost=filtered.reduce((s,x)=>{
+  const lp=laptops.find(l=>l._id===x.laptopId);
+  return s+(lp?.costPrice||0)*x.quantity;
+},0);
+const profit=totalRevenue-totalCost;
+const profitMargin=totalRevenue>0?((profit/totalRevenue)*100).toFixed(1):0;
+
+// 📊 Report Stats Cards
+document.getElementById('reportStats').innerHTML=`
+<div class="report-card"><h3>📊 Total Sales</h3><div class="value">${filtered.length}</div></div>
+<div class="report-card"><h3>💰 Revenue</h3><div class="value">${totalRevenue.toLocaleString()} ETB</div></div>
+<div class="report-card green"><h3>💵 Profit</h3><div class="value">${profit.toLocaleString()} ETB</div></div>
+<div class="report-card ${profit>=0?'green':'red'}"><h3>📈 Profit Margin</h3><div class="value">${profitMargin}%</div></div>
+<div class="report-card orange"><h3>📦 Units Sold</h3><div class="value">${totalUnits}</div></div>
+<div class="report-card"><h3>💸 Total Cost</h3><div class="value">${totalCost.toLocaleString()} ETB</div></div>
+`;
+
+// 📈 Revenue Bar Chart
+const ctx1=document.getElementById('revenueChart').getContext('2d');
+if(revenueChart)revenueChart.destroy();
+revenueChart=new Chart(ctx1,{
+  type:'bar',
+  data:{
+    labels:filtered.map(s=>s.invoiceNo),
+    datasets:[{label:'Revenue (ETB)',data:filtered.map(s=>s.total),backgroundColor:'#667eea'}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:'Revenue by Invoice'}},scales:{y:{beginAtZero:true}}}
+});
+
+// 🏆 Best Sellers Doughnut Chart
+const top={};
+filtered.forEach(s=>{const k=s.laptopBrand+' '+s.laptopModel;top[k]=(top[k]||0)+s.quantity;});
+const sorted=Object.entries(top).sort((a,b)=>b[1]-a[1]);
+const ctx2=document.getElementById('bestSellerChart').getContext('2d');
+if(bestSellerChart)bestSellerChart.destroy();
+bestSellerChart=new Chart(ctx2,{
+  type:'doughnut',
+  data:{
+    labels:sorted.map(x=>x[0]),
+    datasets:[{data:sorted.map(x=>x[1]),backgroundColor:['#667eea','#764ba2','#f093fb','#f5576c','#27ae60','#f39c12','#e74c3c']}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:'Best Sellers (Units Sold)'}}}
+});
+
+// 💰 Profit Analysis Table
+document.getElementById('profitTable').innerHTML=`
+<div class="panel" style="margin-top:20px"><h2>💰 Profit Analysis by Product</h2>
+<table><thead><tr><th>Laptop</th><th>Units Sold</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th></tr></thead>
+<tbody>${sorted.length?sorted.map(([name,qty])=>{
+  const items=filtered.filter(s=>(s.laptopBrand+' '+s.laptopModel)===name);
+  const rev=items.reduce((s,x)=>s+x.total,0);
+  const lp=laptops.find(l=>(l.brand+' '+l.model)===name);
+  const cost=(lp?.costPrice||0)*qty;
+  const p=rev-cost;
+  const m=rev>0?((p/rev)*100).toFixed(1):0;
+  return `<tr><td>${name}</td><td>${qty}</td><td>${rev.toLocaleString()}</td><td>${cost.toLocaleString()}</td><td class="${p>=0?'profit-positive':'profit-negative'}">${p.toLocaleString()} ETB</td><td>${m}%</td></tr>`;
+}).join(''):'<tr><td colspan="6" style="text-align:center;color:#999">No sales data for this period</td></tr>'}</tbody></table></div>`;
 }
-function generateReport(){renderReport();}
+
+// 🆕 NEW: Export Report to PDF
+function exportPDF(){
+const {jsPDF}=window.jspdf;
+const doc=new jsPDF();
+const period=document.getElementById('reportPeriod').value;
+
+// Header
+doc.setFontSize(18);
+doc.text('Laptop Shop POS - Sales Report',14,20);
+doc.setFontSize(11);
+doc.text(`Period: ${period.toUpperCase()}`,14,30);
+doc.text(`Generated: ${new Date().toLocaleString()}`,14,37);
+
+// Calculate data
+const now=new Date();const cutoff=new Date();
+if(period==='daily')cutoff.setDate(now.getDate()-1);
+if(period==='weekly')cutoff.setDate(now.getDate()-7);
+if(period==='monthly')cutoff.setDate(now.getDate()-30);
+const filtered=period==='all'?sales:sales.filter(s=>new Date(s.date)>=cutoff);
+const totalRevenue=filtered.reduce((s,x)=>s+x.total,0);
+const totalCost=filtered.reduce((s,x)=>{const lp=laptops.find(l=>l._id===x.laptopId);return s+(lp?.costPrice||0)*x.quantity;},0);
+const profit=totalRevenue-totalCost;
+
+// Summary
+doc.setFontSize(12);
+doc.text(`Total Sales: ${filtered.length}`,14,50);
+doc.text(`Total Revenue: ${totalRevenue.toLocaleString()} ETB`,14,58);
+doc.text(`Total Cost: ${totalCost.toLocaleString()} ETB`,14,66);
+doc.text(`Profit: ${profit.toLocaleString()} ETB`,14,74);
+
+// Sales list
+doc.setFontSize(10);
+let y=85;
+doc.text('Invoice | Customer | Laptop | Qty | Total',14,y);
+y+=8;
+filtered.forEach(s=>{
+  const line=`${s.invoiceNo} | ${s.customerName} | ${s.laptopBrand} ${s.laptopModel} | ${s.quantity} | ${s.total} ETB`;
+  doc.text(line,14,y);
+  y+=7;
+  if(y>280){doc.addPage();y=20;}
+});
+
+doc.save(`laptop-shop-report-${period}-${Date.now()}.pdf`);
+alert('📥 PDF exported successfully!');
+}
 
 // Add Laptop
 async function addLaptop(){
