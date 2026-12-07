@@ -4,6 +4,8 @@ const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
 const cors = require('cors');
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
 const app = express();
@@ -22,145 +24,300 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
+// 🔐 NEW: JWT Secret
+const JWT_SECRET = process.env.JWT_SECRET || 'laptop-shop-secret-key-2026';
+const JWT_EXPIRES = '7d';
+
 // ==================== SCHEMAS ====================
 
 const laptopSchema = new mongoose.Schema({
-  brand: String,
-  model: String,
-  price: Number,
+  brand: String, model: String, price: Number,
   costPrice: { type: Number, default: 0 },
-  quantity: Number,
-  image: String,
-  warranty: String,
+  quantity: Number, image: String, warranty: String,
   createdAt: { type: Date, default: Date.now }
 });
 const Laptop = mongoose.model('Laptop', laptopSchema);
 
 const customerSchema = new mongoose.Schema({
-  name: String,
-  phone: String,
-  email: String,
+  name: String, phone: String, email: String,
   createdAt: { type: Date, default: Date.now }
 });
 const Customer = mongoose.model('Customer', customerSchema);
 
 const saleSchema = new mongoose.Schema({
-  invoiceNo: String,
-  customerId: mongoose.Schema.Types.ObjectId,
-  customerName: String,
-  laptopId: mongoose.Schema.Types.ObjectId,
-  laptopBrand: String,
-  laptopModel: String,
-  quantity: Number,
-  unitPrice: Number,
-  total: Number,
-  payment: String,
+  invoiceNo: String, customerId: mongoose.Schema.Types.ObjectId,
+  customerName: String, laptopId: mongoose.Schema.Types.ObjectId,
+  laptopBrand: String, laptopModel: String, quantity: Number,
+  unitPrice: Number, total: Number, payment: String,
   paymentStatus: { type: String, default: 'pending' },
-  paymentRef: String,
-  date: { type: Date, default: Date.now }
+  paymentRef: String, date: { type: Date, default: Date.now }
 });
 const Sale = mongoose.model('Sale', saleSchema);
 
 const warrantySchema = new mongoose.Schema({
-  customerId: mongoose.Schema.Types.ObjectId,
-  customerName: String,
-  laptopId: mongoose.Schema.Types.ObjectId,
-  laptopModel: String,
-  serial: String,
-  years: Number,
-  startsAt: Date,
-  expiresAt: Date,
+  customerId: mongoose.Schema.Types.ObjectId, customerName: String,
+  laptopId: mongoose.Schema.Types.ObjectId, laptopModel: String,
+  serial: String, years: Number, startsAt: Date, expiresAt: Date,
   createdAt: { type: Date, default: Date.now }
 });
 const Warranty = mongoose.model('Warranty', warrantySchema);
 
-// 🆕 NEW: Payment Schema
 const paymentSchema = new mongoose.Schema({
-  saleId: mongoose.Schema.Types.ObjectId,
-  amount: Number,
+  saleId: mongoose.Schema.Types.ObjectId, amount: Number,
   method: { type: String, enum: ['cash', 'telebirr', 'chapa', 'bank'] },
   status: { type: String, enum: ['pending', 'completed', 'failed'], default: 'pending' },
-  reference: String,
-  phone: String,
+  reference: String, phone: String,
   createdAt: { type: Date, default: Date.now }
 });
 const Payment = mongoose.model('Payment', paymentSchema);
 
-// 🆕 NEW: Notification Schema
 const notificationSchema = new mongoose.Schema({
   type: { type: String, enum: ['sale', 'low_stock', 'warranty_expiry', 'info', 'payment'], required: true },
-  title: { type: String, required: true },
-  message: { type: String, required: true },
-  icon: { type: String, default: '🔔' },
+  title: String, message: String, icon: { type: String, default: '🔔' },
   read: { type: Boolean, default: false },
   relatedId: mongoose.Schema.Types.ObjectId,
   createdAt: { type: Date, default: Date.now }
 });
 const Notification = mongoose.model('Notification', notificationSchema);
 
-// 🆕 NEW: Helper function to create notification
+// 🔐 NEW: User Schema
+const userSchema = new mongoose.Schema({
+  username: { type: String, required: true, unique: true },
+  password: { type: String, required: true },
+  fullName: String,
+  role: { type: String, enum: ['admin', 'manager', 'cashier'], default: 'cashier' },
+  active: { type: Boolean, default: true },
+  lastLogin: Date,
+  createdAt: { type: Date, default: Date.now }
+});
+const User = mongoose.model('User', userSchema);
+
+// 🔐 NEW: Activity Log Schema
+const activityLogSchema = new mongoose.Schema({
+  userId: mongoose.Schema.Types.ObjectId,
+  username: String,
+  action: String,
+  details: String,
+  ip: String,
+  createdAt: { type: Date, default: Date.now }
+});
+const ActivityLog = mongoose.model('ActivityLog', activityLogSchema);
+
+// ==================== HELPERS ====================
+
 async function createNotification(type, title, message, icon, relatedId = null) {
   try {
-    const notification = new Notification({
-      type,
-      title,
-      message,
-      icon,
-      relatedId
-    });
-    await notification.save();
+    await new Notification({ type, title, message, icon, relatedId }).save();
     console.log(`🔔 Notification created: ${title}`);
-    return notification;
-  } catch (err) {
-    console.error('❌ Notification error:', err.message);
-  }
+  } catch (err) { console.error('❌ Notification error:', err.message); }
 }
 
-// 🆕 NEW: Check low stock and create notifications
 async function checkLowStock(laptop) {
   if (laptop.quantity < 5 && laptop.quantity >= 0) {
-    await createNotification(
-      'low_stock',
-      '⚠️ Low Stock Alert',
-      `${laptop.brand} ${laptop.model} - Only ${laptop.quantity} left! Reorder suggested.`,
-      '⚠️',
-      laptop._id
-    );
+    await createNotification('low_stock', '⚠️ Low Stock Alert',
+      `${laptop.brand} ${laptop.model} - Only ${laptop.quantity} left! Reorder suggested.`, '⚠️', laptop._id);
   }
 }
 
-// 🆕 NEW: Check warranty expiry (runs every hour)
 async function checkWarrantyExpiry() {
   try {
     const now = new Date();
     const thirtyDaysFromNow = new Date();
     thirtyDaysFromNow.setDate(now.getDate() + 30);
-    
-    const expiringWarranties = await Warranty.find({
+    const expiring = await Warranty.find({
       expiresAt: { $lte: thirtyDaysFromNow, $gte: now },
       _id: { $nin: await Notification.find({ type: 'warranty_expiry' }).distinct('relatedId') }
     });
-    
-    for (const w of expiringWarranties) {
-      await createNotification(
-        'warranty_expiry',
-        '⏰ Warranty Expiring Soon',
-        `${w.customerName} - ${w.laptopModel} warranty expires on ${new Date(w.expiresAt).toLocaleDateString()}`,
-        '⏰',
-        w._id
-      );
+    for (const w of expiring) {
+      await createNotification('warranty_expiry', '⏰ Warranty Expiring Soon',
+        `${w.customerName} - ${w.laptopModel} warranty expires on ${new Date(w.expiresAt).toLocaleDateString()}`, '⏰', w._id);
     }
+  } catch (err) { console.error('❌ Warranty check error:', err.message); }
+}
+
+setInterval(checkWarrantyExpiry, 3600000);
+setTimeout(checkWarrantyExpiry, 5000);
+
+// 🔐 NEW: Log Activity Helper
+async function logActivity(userId, username, action, details = '', ip = '') {
+  try {
+    await new ActivityLog({ userId, username, action, details, ip }).save();
+  } catch (err) { console.error('❌ Activity log error:', err.message); }
+}
+
+// 🔐 NEW: Auth Middleware
+function authenticate(req, res, next) {
+  const token = req.headers.authorization?.split(' ')[1] || req.cookies?.token;
+  if (!token) return res.status(401).json({ error: 'No token provided' });
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+    next();
   } catch (err) {
-    console.error('❌ Warranty check error:', err.message);
+    res.status(401).json({ error: 'Invalid or expired token' });
   }
 }
 
-// Run warranty check every hour
-setInterval(checkWarrantyExpiry, 3600000);
-// Also run once on startup
-setTimeout(checkWarrantyExpiry, 5000);
+// 🔐 NEW: Role Middleware
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied. Insufficient permissions.' });
+    }
+    next();
+  };
+}
+
+// 🔐 NEW: Auto-create initial admin
+async function createInitialAdmin() {
+  try {
+    const adminExists = await User.findOne({ role: 'admin' });
+    if (!adminExists) {
+      const hashedPassword = await bcrypt.hash('admin123', 10);
+      await new User({
+        username: 'admin',
+        password: hashedPassword,
+        fullName: 'System Administrator',
+        role: 'admin'
+      }).save();
+      console.log('🔐 Initial admin user created (username: admin, password: admin123)');
+    }
+  } catch (err) { console.error('❌ Admin creation error:', err.message); }
+}
+createInitialAdmin();
 
 const upload = multer({ storage: multer.memoryStorage() });
+
+// ==================== AUTH ENDPOINTS ====================
+
+// 🔐 NEW: Login
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
+    
+    const user = await User.findOne({ username, active: true });
+    if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+    
+    const validPassword = await bcrypt.compare(password, user.password);
+    if (!validPassword) return res.status(401).json({ error: 'Invalid credentials' });
+    
+    user.lastLogin = new Date();
+    await user.save();
+    
+    const token = jwt.sign(
+      { id: user._id, username: user.username, role: user.role, fullName: user.fullName },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES }
+    );
+    
+    await logActivity(user._id, user.username, 'LOGIN', 'User logged in', req.ip);
+    
+    res.json({
+      token,
+      user: { id: user._id, username: user.username, fullName: user.fullName, role: user.role }
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 🔐 NEW: Logout
+app.post('/api/auth/logout', authenticate, async (req, res) => {
+  try {
+    await logActivity(req.user.id, req.user.username, 'LOGOUT', 'User logged out', req.ip);
+    res.json({ message: 'Logged out successfully' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 🔐 NEW: Get current user
+app.get('/api/auth/me', authenticate, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+    res.json(user);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 🔐 NEW: Change password
+app.post('/api/auth/change-password', authenticate, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Both passwords required' });
+    if (newPassword.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    
+    const user = await User.findById(req.user.id);
+    const valid = await bcrypt.compare(currentPassword, user.password);
+    if (!valid) return res.status(401).json({ error: 'Current password is incorrect' });
+    
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    
+    await logActivity(user._id, user.username, 'PASSWORD_CHANGE', 'Password changed', req.ip);
+    
+    res.json({ message: 'Password changed successfully' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ==================== USER MANAGEMENT (Admin only) ====================
+
+// 🔐 NEW: Get all users
+app.get('/api/users', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    res.json(users);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 🔐 NEW: Create user
+app.post('/api/users', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    const { username, password, fullName, role } = req.body;
+    if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
+    
+    const exists = await User.findOne({ username });
+    if (exists) return res.status(400).json({ error: 'Username already exists' });
+    
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = new User({ username, password: hashedPassword, fullName, role: role || 'cashier' });
+    await user.save();
+    
+    await logActivity(req.user.id, req.user.username, 'USER_CREATED', `Created user: ${username}`, req.ip);
+    
+    res.json({ id: user._id, username: user.username, fullName: user.fullName, role: user.role });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 🔐 NEW: Update user
+app.put('/api/users/:id', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    const { fullName, role, active, password } = req.body;
+    const updateData = { fullName, role, active };
+    if (password) updateData.password = await bcrypt.hash(password, 10);
+    
+    const user = await User.findByIdAndUpdate(req.params.id, updateData, { new: true }).select('-password');
+    await logActivity(req.user.id, req.user.username, 'USER_UPDATED', `Updated user: ${user.username}`, req.ip);
+    res.json(user);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 🔐 NEW: Delete user
+app.delete('/api/users/:id', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (user.role === 'admin') return res.status(400).json({ error: 'Cannot delete admin user' });
+    await User.findByIdAndDelete(req.params.id);
+    await logActivity(req.user.id, req.user.username, 'USER_DELETED', `Deleted user: ${user.username}`, req.ip);
+    res.json({ message: 'User deleted' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ==================== ACTIVITY LOGS ====================
+
+// 🔐 NEW: Get activity logs
+app.get('/api/activity-logs', authenticate, async (req, res) => {
+  try {
+    const logs = await ActivityLog.find().sort({ createdAt: -1 }).limit(100);
+    res.json(logs);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
 
 // ==================== LAPTOPS ====================
 
@@ -169,7 +326,7 @@ app.get('/api/laptops', async (req, res) => {
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/laptops', upload.single('image'), async (req, res) => {
+app.post('/api/laptops', authenticate, requireRole('admin', 'manager'), upload.single('image'), async (req, res) => {
   try {
     let imageUrl = '';
     if (req.file) {
@@ -183,32 +340,23 @@ app.post('/api/laptops', upload.single('image'), async (req, res) => {
       imageUrl = result.secure_url;
     }
     const laptop = new Laptop({
-      brand: req.body.brand,
-      model: req.body.model,
-      price: Number(req.body.price),
-      costPrice: Number(req.body.costPrice) || 0,
-      quantity: Number(req.body.quantity),
-      image: imageUrl,
-      warranty: req.body.warranty
+      brand: req.body.brand, model: req.body.model,
+      price: Number(req.body.price), costPrice: Number(req.body.costPrice) || 0,
+      quantity: Number(req.body.quantity), image: imageUrl, warranty: req.body.warranty
     });
     await laptop.save();
-    
-    // 🆕 NEW: Check low stock on creation
     await checkLowStock(laptop);
-    
+    await logActivity(req.user.id, req.user.username, 'LAPTOP_CREATED', `${laptop.brand} ${laptop.model}`, req.ip);
     res.json(laptop);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.put('/api/laptops/:id', upload.single('image'), async (req, res) => {
+app.put('/api/laptops/:id', authenticate, requireRole('admin', 'manager'), upload.single('image'), async (req, res) => {
   try {
     const updateData = {
-      brand: req.body.brand,
-      model: req.body.model,
-      price: Number(req.body.price),
-      costPrice: Number(req.body.costPrice) || 0,
-      quantity: Number(req.body.quantity),
-      warranty: req.body.warranty
+      brand: req.body.brand, model: req.body.model,
+      price: Number(req.body.price), costPrice: Number(req.body.costPrice) || 0,
+      quantity: Number(req.body.quantity), warranty: req.body.warranty
     };
     if (req.file) {
       const result = await new Promise((resolve, reject) => {
@@ -221,24 +369,24 @@ app.put('/api/laptops/:id', upload.single('image'), async (req, res) => {
       updateData.image = result.secure_url;
     }
     const laptop = await Laptop.findByIdAndUpdate(req.params.id, updateData, { new: true });
-    
-    // 🆕 NEW: Check low stock after update
     await checkLowStock(laptop);
-    
+    await logActivity(req.user.id, req.user.username, 'LAPTOP_UPDATED', `${laptop.brand} ${laptop.model}`, req.ip);
     res.json(laptop);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.delete('/api/laptops/:id', async (req, res) => {
+app.delete('/api/laptops/:id', authenticate, requireRole('admin'), async (req, res) => {
   try {
+    const laptop = await Laptop.findById(req.params.id);
     await Laptop.findByIdAndDelete(req.params.id);
+    await logActivity(req.user.id, req.user.username, 'LAPTOP_DELETED', `${laptop?.brand} ${laptop?.model}`, req.ip);
     res.json({ message: 'Deleted' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==================== CUSTOMERS ====================
 
-app.get('/api/customers', async (req, res) => {
+app.get('/api/customers', authenticate, async (req, res) => {
   try { res.json(await Customer.find().sort({ createdAt: -1 })); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -253,12 +401,12 @@ app.post('/api/customers', async (req, res) => {
 
 // ==================== SALES ====================
 
-app.get('/api/sales', async (req, res) => {
+app.get('/api/sales', authenticate, async (req, res) => {
   try { res.json(await Sale.find().sort({ date: -1 })); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/sales', async (req, res) => {
+app.post('/api/sales', authenticate, async (req, res) => {
   try {
     const { laptopId, customerId, quantity, payment } = req.body;
     const laptop = await Laptop.findById(laptopId);
@@ -292,17 +440,11 @@ app.post('/api/sales', async (req, res) => {
     });
     await warranty.save();
     
-    // 🆕 NEW: Auto-create sale notification
-    await createNotification(
-      'sale',
-      '🧾 New Sale Completed',
-      `${customer.name} bought ${quantity}x ${laptop.brand} ${laptop.model} for ${sale.total.toLocaleString()} ETB (Invoice: ${invoiceNo})`,
-      '🧾',
-      sale._id
-    );
+    await createNotification('sale', '🧾 New Sale Completed',
+      `${customer.name} bought ${quantity}x ${laptop.brand} ${laptop.model} for ${sale.total.toLocaleString()} ETB (Invoice: ${invoiceNo})`, '🧾', sale._id);
     
-    // 🆕 NEW: Auto-check low stock after sale
     await checkLowStock(laptop);
+    await logActivity(req.user.id, req.user.username, 'SALE_COMPLETED', `Invoice: ${invoiceNo}, Total: ${sale.total} ETB`, req.ip);
     
     res.json({ sale, invoice: invoiceNo, warranty: warranty.serial });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -310,15 +452,14 @@ app.post('/api/sales', async (req, res) => {
 
 // ==================== WARRANTIES ====================
 
-app.get('/api/warranties', async (req, res) => {
+app.get('/api/warranties', authenticate, async (req, res) => {
   try { res.json(await Warranty.find().sort({ createdAt: -1 })); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==================== PAYMENTS ====================
 
-// 🆕 NEW: Initialize payment
-app.post('/api/payments/initiate', async (req, res) => {
+app.post('/api/payments/initiate', authenticate, async (req, res) => {
   try {
     const { saleId, amount, method, phone } = req.body;
     const sale = await Sale.findById(saleId);
@@ -350,12 +491,12 @@ app.post('/api/payments/initiate', async (req, res) => {
       await sale.save();
     }
     
+    await logActivity(req.user.id, req.user.username, 'PAYMENT_INITIATED', `${method}: ${amount} ETB`, req.ip);
     res.json({ payment, reference, message: method === 'cash' ? 'Payment completed' : 'Payment processing...' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🆕 NEW: Check payment status
-app.get('/api/payments/:reference', async (req, res) => {
+app.get('/api/payments/:reference', authenticate, async (req, res) => {
   try {
     const payment = await Payment.findOne({ reference: req.params.reference });
     if (!payment) return res.status(404).json({ error: 'Payment not found' });
@@ -363,51 +504,36 @@ app.get('/api/payments/:reference', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 🆕 NEW: Get all payments
-app.get('/api/payments', async (req, res) => {
+app.get('/api/payments', authenticate, async (req, res) => {
   try { res.json(await Payment.find().sort({ createdAt: -1 })); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==================== NOTIFICATIONS ====================
 
-app.get('/api/notifications', async (req, res) => {
-  try {
-    const notifications = await Notification.find().sort({ createdAt: -1 }).limit(50);
-    res.json(notifications);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.get('/api/notifications', authenticate, async (req, res) => {
+  try { res.json(await Notification.find().sort({ createdAt: -1 }).limit(50)); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.get('/api/notifications/unread-count', async (req, res) => {
-  try {
-    const count = await Notification.countDocuments({ read: false });
-    res.json({ count });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.get('/api/notifications/unread-count', authenticate, async (req, res) => {
+  try { res.json({ count: await Notification.countDocuments({ read: false }) }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.put('/api/notifications/:id/read', async (req, res) => {
-  try {
-    const notification = await Notification.findByIdAndUpdate(
-      req.params.id,
-      { read: true },
-      { new: true }
-    );
-    res.json(notification);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.put('/api/notifications/:id/read', authenticate, async (req, res) => {
+  try { res.json(await Notification.findByIdAndUpdate(req.params.id, { read: true }, { new: true })); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.put('/api/notifications/mark-all-read', async (req, res) => {
-  try {
-    await Notification.updateMany({ read: false }, { read: true });
-    res.json({ message: 'All marked as read' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.put('/api/notifications/mark-all-read', authenticate, async (req, res) => {
+  try { await Notification.updateMany({ read: false }, { read: true }); res.json({ message: 'All marked as read' }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.delete('/api/notifications/read', async (req, res) => {
-  try {
-    await Notification.deleteMany({ read: true });
-    res.json({ message: 'Read notifications deleted' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+app.delete('/api/notifications/read', authenticate, async (req, res) => {
+  try { await Notification.deleteMany({ read: true }); res.json({ message: 'Deleted' }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==================== HOME ROUTE ====================
