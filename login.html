@@ -28,7 +28,7 @@
         .login-header p { color: #666; }
         .form-group { margin-bottom: 20px; }
         .form-group label { display: block; color: #333; margin-bottom: 8px; font-weight: 600; }
-        .form-group input, .form-group select {
+        .form-group input {
             width: 100%;
             padding: 12px 15px;
             border: 2px solid #e0e0e0;
@@ -36,7 +36,7 @@
             font-size: 1em;
             transition: border-color 0.3s;
         }
-        .form-group input:focus, .form-group select:focus { outline: none; border-color: #667eea; }
+        .form-group input:focus { outline: none; border-color: #667eea; }
         .login-btn {
             width: 100%;
             padding: 15px;
@@ -50,9 +50,27 @@
             transition: opacity 0.3s;
         }
         .login-btn:hover { opacity: 0.9; }
-        .error-msg { color: #e74c3c; text-align: center; margin-top: 15px; display: none; }
+        .login-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .error-msg { 
+            color: #e74c3c; 
+            text-align: center; 
+            margin-top: 15px; 
+            padding: 10px;
+            background: #fde8e8;
+            border-radius: 8px;
+            display: none;
+        }
+        .success-msg { 
+            color: #27ae60; 
+            text-align: center; 
+            margin-top: 15px; 
+            padding: 10px;
+            background: #e8fde8;
+            border-radius: 8px;
+            display: none;
+        }
         .store-link { text-align: center; margin-top: 20px; }
-        .store-link a { color: #667eea; text-decoration: none; }
+        .store-link a { color: #667eea; text-decoration: none; font-weight: 600; }
         .credentials {
             background: #f8f9fa;
             padding: 15px;
@@ -62,6 +80,26 @@
         }
         .credentials h4 { color: #333; margin-bottom: 10px; }
         .credentials p { color: #666; margin: 5px 0; }
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .remember-me {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .remember-me input { width: auto; }
+        .remember-me label { margin: 0; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -73,46 +111,109 @@
         <form id="loginForm">
             <div class="form-group">
                 <label>Username</label>
-                <input type="text" id="username" placeholder="Enter username" required>
+                <input type="text" id="username" placeholder="Enter username" required autocomplete="username">
             </div>
             <div class="form-group">
                 <label>Password</label>
-                <input type="password" id="password" placeholder="Enter password" required>
+                <input type="password" id="password" placeholder="Enter password" required autocomplete="current-password">
             </div>
-            <div class="form-group">
-                <label>Role</label>
-                <select id="role">
-                    <option value="admin">Admin</option>
-                    <option value="cashier">Cashier</option>
-                </select>
+            <div class="remember-me">
+                <input type="checkbox" id="rememberMe">
+                <label for="rememberMe">Remember me</label>
             </div>
-            <button type="submit" class="login-btn">Login</button>
-            <p class="error-msg" id="errorMsg">Invalid username or password!</p>
+            <button type="submit" class="login-btn" id="loginBtn">Login</button>
+            <p class="error-msg" id="errorMsg"></p>
+            <p class="success-msg" id="successMsg">✅ Login successful! Redirecting...</p>
         </form>
         <div class="credentials">
-            <h4>🔑 Demo Credentials:</h4>
+            <h4>🔑 Default Credentials:</h4>
             <p><strong>Admin:</strong> admin / admin123</p>
-            <p><strong>Cashier:</strong> cashier / cashier123</p>
+            <p style="color:#999;font-size:0.85em;margin-top:8px">⚠️ Please change password after first login</p>
         </div>
         <div class="store-link">
             <a href="/store.html">🛍️ Go to Customer Store</a>
         </div>
     </div>
+
     <script>
-        const users = {
-            admin: { password: 'admin123', role: 'admin' },
-            cashier: { password: 'cashier123', role: 'cashier' }
-        };
-        document.getElementById('loginForm').addEventListener('submit', (e) => {
+        const API = '/api';
+
+        // 🔐 NEW: Check if already logged in
+        function checkExistingLogin() {
+            const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+            if (token) {
+                fetch(API + '/auth/me', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                })
+                .then(res => res.json())
+                .then(user => {
+                    if (user && user.username) {
+                        // Already logged in, redirect
+                        window.location.href = '/admin.html';
+                    }
+                })
+                .catch(() => {
+                    // Token invalid, clear it
+                    localStorage.removeItem('token');
+                    sessionStorage.removeItem('token');
+                });
+            }
+        }
+        checkExistingLogin();
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const username = document.getElementById('username').value;
+            
+            const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
-            const role = document.getElementById('role').value;
-            if (users[username] && users[username].password === password) {
-                sessionStorage.setItem('user', JSON.stringify({ username, role: users[username].role }));
-                window.location.href = '/admin.html';
-            } else {
-                document.getElementById('errorMsg').style.display = 'block';
+            const rememberMe = document.getElementById('rememberMe').checked;
+            const loginBtn = document.getElementById('loginBtn');
+            const errorMsg = document.getElementById('errorMsg');
+            const successMsg = document.getElementById('successMsg');
+
+            // Hide previous messages
+            errorMsg.style.display = 'none';
+            successMsg.style.display = 'none';
+
+            // Show loading state
+            loginBtn.disabled = true;
+            loginBtn.innerHTML = '<span class="spinner"></span> Logging in...';
+
+            try {
+                const response = await fetch(API + '/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Login failed');
+                }
+
+                // 🔐 NEW: Store token and user info
+                const storage = rememberMe ? localStorage : sessionStorage;
+                storage.setItem('token', data.token);
+                storage.setItem('user', JSON.stringify(data.user));
+
+                // Show success
+                successMsg.style.display = 'block';
+
+                // 🔐 NEW: Role-based redirect
+                setTimeout(() => {
+                    if (data.user.role === 'admin' || data.user.role === 'manager') {
+                        window.location.href = '/admin.html';
+                    } else {
+                        window.location.href = '/admin.html'; // Cashier also goes to admin (with limited view)
+                    }
+                }, 1000);
+
+            } catch (err) {
+                errorMsg.textContent = '❌ ' + err.message;
+                errorMsg.style.display = 'block';
+                loginBtn.disabled = false;
+                loginBtn.textContent = 'Login';
             }
         });
     </script>
