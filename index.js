@@ -21,6 +21,8 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
+// ==================== SCHEMAS ====================
+
 const laptopSchema = new mongoose.Schema({
   brand: String,
   model: String,
@@ -69,9 +71,84 @@ const warrantySchema = new mongoose.Schema({
 });
 const Warranty = mongoose.model('Warranty', warrantySchema);
 
+// 🆕 NEW: Notification Schema
+const notificationSchema = new mongoose.Schema({
+  type: { type: String, enum: ['sale', 'low_stock', 'warranty_expiry', 'info'], required: true },
+  title: { type: String, required: true },
+  message: { type: String, required: true },
+  icon: { type: String, default: '🔔' },
+  read: { type: Boolean, default: false },
+  relatedId: mongoose.Schema.Types.ObjectId,
+  createdAt: { type: Date, default: Date.now }
+});
+const Notification = mongoose.model('Notification', notificationSchema);
+
+// 🆕 NEW: Helper function to create notification
+async function createNotification(type, title, message, icon, relatedId = null) {
+  try {
+    const notification = new Notification({
+      type,
+      title,
+      message,
+      icon,
+      relatedId
+    });
+    await notification.save();
+    console.log(`🔔 Notification created: ${title}`);
+    return notification;
+  } catch (err) {
+    console.error('❌ Notification error:', err.message);
+  }
+}
+
+// 🆕 NEW: Check low stock and create notifications
+async function checkLowStock(laptop) {
+  if (laptop.quantity < 5 && laptop.quantity >= 0) {
+    await createNotification(
+      'low_stock',
+      '⚠️ Low Stock Alert',
+      `${laptop.brand} ${laptop.model} - Only ${laptop.quantity} left! Reorder suggested.`,
+      '⚠️',
+      laptop._id
+    );
+  }
+}
+
+// 🆕 NEW: Check warranty expiry (runs every hour)
+async function checkWarrantyExpiry() {
+  try {
+    const now = new Date();
+    const thirtyDaysFromNow = new Date();
+    thirtyDaysFromNow.setDate(now.getDate() + 30);
+    
+    const expiringWarranties = await Warranty.find({
+      expiresAt: { $lte: thirtyDaysFromNow, $gte: now },
+      _id: { $nin: await Notification.find({ type: 'warranty_expiry' }).distinct('relatedId') }
+    });
+    
+    for (const w of expiringWarranties) {
+      await createNotification(
+        'warranty_expiry',
+        '⏰ Warranty Expiring Soon',
+        `${w.customerName} - ${w.laptopModel} warranty expires on ${new Date(w.expiresAt).toLocaleDateString()}`,
+        '⏰',
+        w._id
+      );
+    }
+  } catch (err) {
+    console.error('❌ Warranty check error:', err.message);
+  }
+}
+
+// Run warranty check every hour
+setInterval(checkWarrantyExpiry, 3600000);
+// Also run once on startup
+setTimeout(checkWarrantyExpiry, 5000);
+
 const upload = multer({ storage: multer.memoryStorage() });
 
-// LAPTOPS
+// ==================== LAPTOPS ====================
+
 app.get('/api/laptops', async (req, res) => {
   try { res.json(await Laptop.find().sort({ createdAt: -1 })); }
   catch (err) { res.status(500).json({ error: err.message }); }
@@ -100,11 +177,14 @@ app.post('/api/laptops', upload.single('image'), async (req, res) => {
       warranty: req.body.warranty
     });
     await laptop.save();
+    
+    // 🆕 NEW: Check low stock on creation
+    await checkLowStock(laptop);
+    
     res.json(laptop);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ✅ FIXED PUT endpoint
 app.put('/api/laptops/:id', upload.single('image'), async (req, res) => {
   try {
     const updateData = {
@@ -126,6 +206,10 @@ app.put('/api/laptops/:id', upload.single('image'), async (req, res) => {
       updateData.image = result.secure_url;
     }
     const laptop = await Laptop.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    
+    // 🆕 NEW: Check low stock after update
+    await checkLowStock(laptop);
+    
     res.json(laptop);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -137,7 +221,8 @@ app.delete('/api/laptops/:id', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// CUSTOMERS
+// ==================== CUSTOMERS ====================
+
 app.get('/api/customers', async (req, res) => {
   try { res.json(await Customer.find().sort({ createdAt: -1 })); }
   catch (err) { res.status(500).json({ error: err.message }); }
@@ -151,7 +236,8 @@ app.post('/api/customers', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// SALES
+// ==================== SALES ====================
+
 app.get('/api/sales', async (req, res) => {
   try { res.json(await Sale.find().sort({ date: -1 })); }
   catch (err) { res.status(500).json({ error: err.message }); }
@@ -164,37 +250,106 @@ app.post('/api/sales', async (req, res) => {
     const customer = await Customer.findById(customerId);
     if (!laptop || !customer) return res.status(404).json({ error: 'Not found' });
     if (laptop.quantity < quantity) return res.status(400).json({ error: 'Not enough stock' });
+    
     const count = await Sale.countDocuments();
     const invoiceNo = 'INV-' + String(count + 1).padStart(4, '0');
+    
     const sale = new Sale({
       invoiceNo, customerId: customer._id, customerName: customer.name,
       laptopId: laptop._id, laptopBrand: laptop.brand, laptopModel: laptop.model,
       quantity: Number(quantity), unitPrice: laptop.price, total: laptop.price * Number(quantity), payment
     });
     await sale.save();
+    
     laptop.quantity -= Number(quantity);
     await laptop.save();
+    
     const warrantyYears = parseInt(laptop.warranty) || 1;
     const startsAt = new Date();
     const expiresAt = new Date();
     expiresAt.setFullYear(expiresAt.getFullYear() + warrantyYears);
+    
     const warranty = new Warranty({
       customerId: customer._id, customerName: customer.name,
       laptopId: laptop._id, laptopModel: laptop.model,
       serial: 'SN-' + Date.now(), years: warrantyYears, startsAt, expiresAt
     });
     await warranty.save();
+    
+    // 🆕 NEW: Auto-create sale notification
+    await createNotification(
+      'sale',
+      '🧾 New Sale Completed',
+      `${customer.name} bought ${quantity}x ${laptop.brand} ${laptop.model} for ${sale.total.toLocaleString()} ETB (Invoice: ${invoiceNo})`,
+      '🧾',
+      sale._id
+    );
+    
+    // 🆕 NEW: Auto-check low stock after sale
+    await checkLowStock(laptop);
+    
     res.json({ sale, invoice: invoiceNo, warranty: warranty.serial });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// WARRANTIES
+// ==================== WARRANTIES ====================
+
 app.get('/api/warranties', async (req, res) => {
   try { res.json(await Warranty.find().sort({ createdAt: -1 })); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// 🆕 NEW: NOTIFICATIONS API
+
+// Get all notifications
+app.get('/api/notifications', async (req, res) => {
+  try {
+    const notifications = await Notification.find().sort({ createdAt: -1 }).limit(50);
+    res.json(notifications);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Get unread count
+app.get('/api/notifications/unread-count', async (req, res) => {
+  try {
+    const count = await Notification.countDocuments({ read: false });
+    res.json({ count });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Mark as read
+app.put('/api/notifications/:id/read', async (req, res) => {
+  try {
+    const notification = await Notification.findByIdAndUpdate(
+      req.params.id,
+      { read: true },
+      { new: true }
+    );
+    res.json(notification);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Mark all as read
+app.put('/api/notifications/mark-all-read', async (req, res) => {
+  try {
+    await Notification.updateMany({ read: false }, { read: true });
+    res.json({ message: 'All marked as read' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Delete read notifications
+app.delete('/api/notifications/read', async (req, res) => {
+  try {
+    await Notification.deleteMany({ read: true });
+    res.json({ message: 'Read notifications deleted' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ==================== HOME ROUTE ====================
+
 app.get('/', (req, res) => { res.redirect('/login.html'); });
+
+// ==================== START SERVER ====================
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => { console.log(`🚀 Server running on port ${PORT}`); });
