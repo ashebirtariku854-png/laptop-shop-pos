@@ -11,12 +11,14 @@ body{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh
 header{text-align:center;color:white;margin-bottom:30px}
 header h1{font-size:2.5em;margin-bottom:10px}
 header p{font-size:1.1em;opacity:0.9}
-.search-bar{max-width:500px;margin:0 auto 30px;display:flex;gap:10px}
-.search-bar input,.search-bar select{flex:1;padding:12px;border:none;border-radius:10px;font-size:1em}
+.search-bar{max-width:500px;margin:0 auto 30px;display:flex;gap:10px;flex-wrap:wrap}
+.search-bar input,.search-bar select{flex:1;padding:12px;border:none;border-radius:10px;font-size:1em;min-width:120px}
 .laptops-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;margin-bottom:30px}
-.laptop-card{background:white;border-radius:15px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.2);transition:transform 0.3s}
+.laptop-card{background:white;border-radius:15px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,0.2);transition:transform 0.3s}
 .laptop-card:hover{transform:translateY(-5px)}
-.laptop-card .img-placeholder{width:100%;height:150px;background:linear-gradient(135deg,#f093fb,#f5576c);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:3em;margin-bottom:15px}
+.laptop-card img{width:100%;height:200px;object-fit:cover;background:linear-gradient(135deg,#f093fb,#f5576c)}
+.laptop-card .img-placeholder{width:100%;height:200px;background:linear-gradient(135deg,#f093fb,#f5576c);display:flex;align-items:center;justify-content:center;font-size:4em}
+.laptop-card .card-body{padding:20px}
 .laptop-card h3{color:#333;margin-bottom:5px}
 .laptop-card .model{color:#666;margin-bottom:10px;font-size:0.9em}
 .laptop-card .price{color:#667eea;font-size:1.8em;font-weight:bold;margin-bottom:10px}
@@ -34,6 +36,7 @@ header p{font-size:1.1em;opacity:0.9}
 .close-cart{background:none;border:none;color:white;font-size:1.5em;cursor:pointer}
 .cart-items{padding:20px}
 .cart-item{display:flex;gap:15px;padding:15px;border-bottom:1px solid #eee;align-items:center}
+.cart-item img{width:60px;height:60px;object-fit:cover;border-radius:8px}
 .cart-item-info{flex:1}
 .cart-item-info h4{color:#333;font-size:0.95em}
 .cart-item-info p{color:#666;font-size:0.85em}
@@ -126,7 +129,8 @@ return;
 }
 grid.innerHTML=filteredLaptops.map(l=>`
 <div class="laptop-card">
-<div class="img-placeholder">💻</div>
+${l.image?`<img src="${l.image}" alt="${l.brand} ${l.model}">`:'<div class="img-placeholder">💻</div>'}
+<div class="card-body">
 <h3>${l.brand}</h3>
 <div class="model">${l.model}</div>
 <div class="price">${l.price.toLocaleString()} ETB</div>
@@ -137,6 +141,7 @@ grid.innerHTML=filteredLaptops.map(l=>`
 <button class="add-cart-btn" onclick="addToCart('${l._id}')" ${l.quantity===0?'disabled':''}>
 ${l.quantity===0?'❌ Out of Stock':'🛒 Add to Cart'}
 </button>
+</div>
 </div>
 `).join('');
 }
@@ -197,6 +202,7 @@ content.innerHTML=`
 <div class="cart-items">
 ${cart.map(c=>`
 <div class="cart-item">
+${c.image?`<img src="${c.image}" alt="${c.brand}">`:'<div style="width:60px;height:60px;background:linear-gradient(135deg,#f093fb,#f5576c);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.5em">💻</div>'}
 <div class="cart-item-info">
 <h4>${c.brand} ${c.model}</h4>
 <p class="cart-item-price">${c.price.toLocaleString()} ETB</p>
@@ -246,14 +252,12 @@ const phone=document.getElementById('custPhone').value;
 const email=document.getElementById('custEmail').value;
 const payment=document.getElementById('payMethod').value;
 if(!name||!phone){alert('Name and Phone required!');return;}
-// Create customer first
 let customerId;
 try{
 const custRes=await fetch(API+'/customers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone,email})});
 const cust=await custRes.json();
 customerId=cust._id;
 }catch(e){console.error(e);}
-// Process each cart item
 const results=[];
 for(const item of cart){
 try{
