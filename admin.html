@@ -4,9 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Laptop Shop - Admin</title>
-<!-- 🆕 NEW: Chart.js for graphs -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<!-- 🆕 NEW: jsPDF for PDF export -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
@@ -14,7 +12,33 @@ body{background:#f5f7fa;min-height:100vh}
 .header{background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:15px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .header h1{font-size:1.3em}
 .user-info{font-size:0.9em}
+.header-actions{display:flex;align-items:center;gap:10px}
 .logout-btn{background:#fff;color:#667eea;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;margin-left:10px}
+
+/* 🆕 NEW: Notification Bell Styles */
+.notification-bell{position:relative;cursor:pointer;font-size:1.5em;padding:8px;border-radius:50%;transition:background 0.3s}
+.notification-bell:hover{background:rgba(255,255,255,0.2)}
+.notification-badge{position:absolute;top:-2px;right:-2px;background:#e74c3c;color:white;font-size:0.7em;font-weight:bold;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.notification-badge.hidden{display:none}
+
+/* 🆕 NEW: Notification Dropdown */
+.notification-dropdown{position:absolute;top:60px;right:20px;width:350px;max-width:90vw;max-height:500px;background:white;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,0.3);z-index:2000;overflow:hidden;display:none}
+.notification-dropdown.show{display:block}
+.notification-header{background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:15px;display:flex;justify-content:space-between;align-items:center}
+.notification-header h3{font-size:1em}
+.notification-actions{display:flex;gap:8px}
+.notification-actions button{background:rgba(255,255,255,0.2);color:white;border:none;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:0.8em}
+.notification-actions button:hover{background:rgba(255,255,255,0.3)}
+.notification-list{max-height:400px;overflow-y:auto}
+.notification-item{padding:12px 15px;border-bottom:1px solid #f0f0f0;cursor:pointer;transition:background 0.2s}
+.notification-item:hover{background:#f8f9fa}
+.notification-item.unread{background:#e8f4fd;border-left:3px solid #667eea}
+.notification-item .icon{font-size:1.2em;margin-right:8px}
+.notification-item .title{font-weight:600;color:#333;font-size:0.9em}
+.notification-item .message{color:#666;font-size:0.85em;margin-top:3px}
+.notification-item .time{color:#999;font-size:0.75em;margin-top:5px}
+.notification-empty{text-align:center;padding:30px;color:#999}
+
 .tabs{display:flex;background:white;overflow-x:auto;border-bottom:2px solid #e0e0e0}
 .tab{padding:15px 20px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600;color:#666}
 .tab.active{color:#667eea;border-color:#667eea}
@@ -48,7 +72,7 @@ tr:hover{background:#f8f9fa}
 .hidden{display:none}
 .invoice{background:white;padding:30px;border:1px solid #ddd;border-radius:8px;margin-top:15px}
 .invoice-header{text-align:center;border-bottom:2px solid #333;padding-bottom:15px;margin-bottom:15px}
-@media(max-width:768px){.header{flex-direction:column;gap:10px}.tab{padding:12px 15px;font-size:0.85em}}
+@media(max-width:768px){.header{flex-direction:column;gap:10px}.tab{padding:12px 15px;font-size:0.85em}.notification-dropdown{right:10px;width:calc(100% - 20px)}}
 
 /* Edit Modal */
 .modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:1000;display:none;align-items:center;justify-content:center;padding:20px}
@@ -59,7 +83,7 @@ tr:hover{background:#f8f9fa}
 .modal-actions .btn{flex:1}
 .laptop-thumb{width:50px;height:50px;object-fit:cover;border-radius:8px}
 
-/* 🆕 NEW: Advanced Reports Styles */
+/* Advanced Reports Styles */
 .report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:20px}
 .report-card{background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:20px;border-radius:12px}
 .report-card h3{font-size:0.85em;opacity:0.9;margin-bottom:8px}
@@ -77,11 +101,31 @@ tr:hover{background:#f8f9fa}
 <body>
 <div class="header">
 <h1>💻 Laptop Shop POS</h1>
-<div>
+<div class="header-actions">
+<!-- 🆕 NEW: Notification Bell -->
+<div class="notification-bell" id="notificationBell" onclick="toggleNotifications()">
+🔔
+<span class="notification-badge hidden" id="notificationBadge">0</span>
+</div>
 <span class="user-info" id="userInfo"></span>
 <button class="logout-btn" onclick="logout()">Logout</button>
 </div>
 </div>
+
+<!-- 🆕 NEW: Notification Dropdown -->
+<div class="notification-dropdown" id="notificationDropdown">
+<div class="notification-header">
+<h3>🔔 Notifications</h3>
+<div class="notification-actions">
+<button onclick="markAllRead(event)">✓ Mark All Read</button>
+<button onclick="clearRead(event)">🗑️ Clear Read</button>
+</div>
+</div>
+<div class="notification-list" id="notificationList">
+<div class="notification-empty">Loading notifications...</div>
+</div>
+</div>
+
 <div class="tabs">
 <div class="tab active" onclick="showTab('dashboard')">📊 Dashboard</div>
 <div class="tab" onclick="showTab('inventory')">📦 Inventory</div>
@@ -154,7 +198,6 @@ tr:hover{background:#f8f9fa}
 <div class="panel"><h2>🛡️ Warranty Tracking (Auto-Expiry Alerts)</h2><table><thead><tr><th>Customer</th><th>Laptop</th><th>Serial</th><th>Expires</th><th>Status</th></tr></thead><tbody id="warrantyTable"></tbody></table></div>
 </div>
 
-<!-- 🔄 UPDATED: Advanced Reports Tab -->
 <div id="reports" class="tab-content hidden">
 <div class="panel">
 <h2>📈 Advanced Reports</h2>
@@ -201,7 +244,7 @@ tr:hover{background:#f8f9fa}
 
 <script>
 const API='/api';
-let laptops=[],sales=[],customers=[],warranties=[];
+let laptops=[],sales=[],customers=[],warranties=[],notifications=[];
 let revenueChart=null,bestSellerChart=null;
 
 const user=JSON.parse(sessionStorage.getItem('user')||'null');
@@ -214,9 +257,90 @@ document.querySelectorAll('.tab-content').forEach(t=>t.classList.add('hidden'));
 document.getElementById(name).classList.remove('hidden');
 document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
 event.target.classList.add('active');
-// 🆕 NEW: Auto-generate report when Reports tab is opened
 if(name==='reports')generateReport();
 }
+
+// 🆕 NEW: Notification Functions
+function toggleNotifications(){
+const dropdown=document.getElementById('notificationDropdown');
+dropdown.classList.toggle('show');
+if(dropdown.classList.contains('show')){
+loadNotifications();
+}
+}
+
+async function loadNotifications(){
+try{
+notifications=await(await fetch(API+'/notifications')).json();
+renderNotifications();
+const countData=await(await fetch(API+'/notifications/unread-count')).json();
+updateNotificationBadge(countData.count);
+}catch(e){console.error('Notification error:',e);}
+}
+
+function renderNotifications(){
+const list=document.getElementById('notificationList');
+if(notifications.length===0){
+list.innerHTML='<div class="notification-empty">🔔 No notifications yet</div>';
+return;
+}
+list.innerHTML=notifications.map(n=>{
+const time=new Date(n.createdAt).toLocaleString();
+const icon=n.icon||'🔔';
+return `
+<div class="notification-item ${n.read?'':'unread'}" onclick="markAsRead('${n._id}')">
+<div>
+<span class="icon">${icon}</span>
+<span class="title">${n.title}</span>
+</div>
+<div class="message">${n.message}</div>
+<div class="time">${time}</div>
+</div>
+`;
+}).join('');
+}
+
+function updateNotificationBadge(count){
+const badge=document.getElementById('notificationBadge');
+if(count>0){
+badge.textContent=count>99?'99+':count;
+badge.classList.remove('hidden');
+}else{
+badge.classList.add('hidden');
+}
+}
+
+async function markAsRead(id){
+try{
+await fetch(API+'/notifications/'+id+'/read',{method:'PUT'});
+loadNotifications();
+}catch(e){console.error(e);}
+}
+
+async function markAllRead(e){
+if(e)e.stopPropagation();
+try{
+await fetch(API+'/notifications/mark-all-read',{method:'PUT'});
+loadNotifications();
+}catch(e){console.error(e);}
+}
+
+async function clearRead(e){
+if(e)e.stopPropagation();
+try{
+await fetch(API+'/notifications/read',{method:'DELETE'});
+loadNotifications();
+}catch(e){console.error(e);}
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click',(e)=>{
+const dropdown=document.getElementById('notificationDropdown');
+const bell=document.getElementById('notificationBell');
+if(!dropdown.contains(e.target)&&!bell.contains(e.target)){
+dropdown.classList.remove('show');
+}
+});
 
 async function loadAll(){
 try{
@@ -225,6 +349,7 @@ sales=await(await fetch(API+'/sales')).json();
 customers=await(await fetch(API+'/customers')).json();
 warranties=await(await fetch(API+'/warranties')).json();
 renderAll();
+loadNotifications();
 }catch(e){console.error(e);}
 }
 
@@ -281,7 +406,6 @@ document.getElementById('warrantyTable').innerHTML=warranties.map(w=>{const d=ne
 return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`;}).join('');
 }
 
-// 🔄 UPDATED: Advanced Report Generation
 function generateReport(){
 const period=document.getElementById('reportPeriod').value;
 const now=new Date();const cutoff=new Date();
@@ -290,7 +414,6 @@ if(period==='weekly')cutoff.setDate(now.getDate()-7);
 if(period==='monthly')cutoff.setDate(now.getDate()-30);
 const filtered=period==='all'?sales:sales.filter(s=>new Date(s.date)>=cutoff);
 
-// 💰 Profit Calculation
 const totalRevenue=filtered.reduce((s,x)=>s+x.total,0);
 const totalUnits=filtered.reduce((s,x)=>s+x.quantity,0);
 const totalCost=filtered.reduce((s,x)=>{
@@ -300,7 +423,6 @@ const totalCost=filtered.reduce((s,x)=>{
 const profit=totalRevenue-totalCost;
 const profitMargin=totalRevenue>0?((profit/totalRevenue)*100).toFixed(1):0;
 
-// 📊 Report Stats Cards
 document.getElementById('reportStats').innerHTML=`
 <div class="report-card"><h3>📊 Total Sales</h3><div class="value">${filtered.length}</div></div>
 <div class="report-card"><h3>💰 Revenue</h3><div class="value">${totalRevenue.toLocaleString()} ETB</div></div>
@@ -310,7 +432,6 @@ document.getElementById('reportStats').innerHTML=`
 <div class="report-card"><h3>💸 Total Cost</h3><div class="value">${totalCost.toLocaleString()} ETB</div></div>
 `;
 
-// 📈 Revenue Bar Chart
 const ctx1=document.getElementById('revenueChart').getContext('2d');
 if(revenueChart)revenueChart.destroy();
 revenueChart=new Chart(ctx1,{
@@ -322,7 +443,6 @@ revenueChart=new Chart(ctx1,{
   options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:'Revenue by Invoice'}},scales:{y:{beginAtZero:true}}}
 });
 
-// 🏆 Best Sellers Doughnut Chart
 const top={};
 filtered.forEach(s=>{const k=s.laptopBrand+' '+s.laptopModel;top[k]=(top[k]||0)+s.quantity;});
 const sorted=Object.entries(top).sort((a,b)=>b[1]-a[1]);
@@ -337,7 +457,6 @@ bestSellerChart=new Chart(ctx2,{
   options:{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:'Best Sellers (Units Sold)'}}}
 });
 
-// 💰 Profit Analysis Table
 document.getElementById('profitTable').innerHTML=`
 <div class="panel" style="margin-top:20px"><h2>💰 Profit Analysis by Product</h2>
 <table><thead><tr><th>Laptop</th><th>Units Sold</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th></tr></thead>
@@ -352,20 +471,17 @@ document.getElementById('profitTable').innerHTML=`
 }).join(''):'<tr><td colspan="6" style="text-align:center;color:#999">No sales data for this period</td></tr>'}</tbody></table></div>`;
 }
 
-// 🆕 NEW: Export Report to PDF
 function exportPDF(){
 const {jsPDF}=window.jspdf;
 const doc=new jsPDF();
 const period=document.getElementById('reportPeriod').value;
 
-// Header
 doc.setFontSize(18);
 doc.text('Laptop Shop POS - Sales Report',14,20);
 doc.setFontSize(11);
 doc.text(`Period: ${period.toUpperCase()}`,14,30);
 doc.text(`Generated: ${new Date().toLocaleString()}`,14,37);
 
-// Calculate data
 const now=new Date();const cutoff=new Date();
 if(period==='daily')cutoff.setDate(now.getDate()-1);
 if(period==='weekly')cutoff.setDate(now.getDate()-7);
@@ -375,14 +491,12 @@ const totalRevenue=filtered.reduce((s,x)=>s+x.total,0);
 const totalCost=filtered.reduce((s,x)=>{const lp=laptops.find(l=>l._id===x.laptopId);return s+(lp?.costPrice||0)*x.quantity;},0);
 const profit=totalRevenue-totalCost;
 
-// Summary
 doc.setFontSize(12);
 doc.text(`Total Sales: ${filtered.length}`,14,50);
 doc.text(`Total Revenue: ${totalRevenue.toLocaleString()} ETB`,14,58);
 doc.text(`Total Cost: ${totalCost.toLocaleString()} ETB`,14,66);
 doc.text(`Profit: ${profit.toLocaleString()} ETB`,14,74);
 
-// Sales list
 doc.setFontSize(10);
 let y=85;
 doc.text('Invoice | Customer | Laptop | Qty | Total',14,y);
@@ -398,7 +512,6 @@ doc.save(`laptop-shop-report-${period}-${Date.now()}.pdf`);
 alert('📥 PDF exported successfully!');
 }
 
-// Add Laptop
 async function addLaptop(){
 const fd=new FormData();
 fd.append('brand',document.getElementById('invBrand').value);
@@ -413,7 +526,6 @@ await fetch(API+'/laptops',{method:'POST',body:fd});
 alert('✅ Laptop added!');loadAll();
 }
 
-// Edit Laptop - Open Modal
 function openEdit(id){
 const laptop=laptops.find(l=>l._id===id);
 if(!laptop)return;
@@ -432,7 +544,6 @@ function closeEdit(){
 document.getElementById('editModal').classList.remove('show');
 }
 
-// Edit Laptop - Save
 async function saveEdit(){
 const id=document.getElementById('editId').value;
 const fd=new FormData();
@@ -465,7 +576,7 @@ const laptop=laptops.find(l=>l._id===laptopId);
 const customer=customers.find(c=>c._id===customerId);
 if(laptop.quantity<qty){alert('❌ Not enough stock!');return;}
 await fetch(API+'/sales',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({laptopId,customerId,quantity:qty,payment})});
-alert('✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created');
+alert('✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created\n🔔 Notification auto-created');
 loadAll();
 }
 
