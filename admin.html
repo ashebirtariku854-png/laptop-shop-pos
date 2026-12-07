@@ -30,6 +30,7 @@ body{background:#f5f7fa;min-height:100vh}
 .btn-primary{background:linear-gradient(135deg,#667eea,#764ba2);color:white}
 .btn-danger{background:#e74c3c;color:white}
 .btn-success{background:#27ae60;color:white}
+.btn-warning{background:#f39c12;color:white}
 .btn-sm{padding:6px 12px;font-size:0.85em}
 table{width:100%;border-collapse:collapse;margin-top:15px}
 th,td{padding:12px;text-align:left;border-bottom:1px solid #e0e0e0;font-size:0.9em}
@@ -43,6 +44,15 @@ tr:hover{background:#f8f9fa}
 .invoice{background:white;padding:30px;border:1px solid #ddd;border-radius:8px;margin-top:15px}
 .invoice-header{text-align:center;border-bottom:2px solid #333;padding-bottom:15px;margin-bottom:15px}
 @media(max-width:768px){.header{flex-direction:column;gap:10px}.tab{padding:12px 15px;font-size:0.85em}}
+
+/* Edit Modal */
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:1000;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.show{display:flex}
+.modal{background:white;border-radius:15px;padding:30px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+.modal h2{margin-bottom:20px;color:#333}
+.modal-actions{display:flex;gap:10px;margin-top:20px}
+.modal-actions .btn{flex:1}
+.laptop-thumb{width:50px;height:50px;object-fit:cover;border-radius:8px}
 </style>
 </head>
 <body>
@@ -91,7 +101,7 @@ tr:hover{background:#f8f9fa}
 <div class="form-group"><label>Image</label><input type="file" id="invImage" accept="image/*"></div>
 <button class="btn btn-primary" onclick="addLaptop()">Add Laptop</button>
 </div>
-<div class="panel"><h2>📦 Laptop Inventory</h2><table><thead><tr><th>Brand</th><th>Model</th><th>Price</th><th>Qty</th><th>Warranty</th><th>Actions</th></tr></thead><tbody id="laptopsTable"></tbody></table></div>
+<div class="panel"><h2>📦 Laptop Inventory</h2><table><thead><tr><th>Image</th><th>Brand</th><th>Model</th><th>Price</th><th>Qty</th><th>Warranty</th><th>Actions</th></tr></thead><tbody id="laptopsTable"></tbody></table></div>
 </div>
 
 <div id="sales" class="tab-content hidden">
@@ -141,11 +151,29 @@ tr:hover{background:#f8f9fa}
 
 </div>
 
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+<div class="modal">
+<h2>✏️ Edit Laptop</h2>
+<input type="hidden" id="editId">
+<div class="form-group"><label>Brand</label><input type="text" id="editBrand"></div>
+<div class="form-group"><label>Model</label><input type="text" id="editModel"></div>
+<div class="form-group"><label>Price (ETB)</label><input type="number" id="editPrice"></div>
+<div class="form-group"><label>Quantity</label><input type="number" id="editQuantity"></div>
+<div class="form-group"><label>Warranty (years)</label><input type="number" id="editWarranty"></div>
+<div class="form-group"><label>Cost Price (ETB)</label><input type="number" id="editCost"></div>
+<div class="form-group"><label>New Image (optional)</label><input type="file" id="editImage" accept="image/*"></div>
+<div class="modal-actions">
+<button class="btn btn-primary" onclick="saveEdit()">💾 Save Changes</button>
+<button class="btn btn-danger" onclick="closeEdit()">✕ Cancel</button>
+</div>
+</div>
+</div>
+
 <script>
-const API = '/api';
+const API='/api';
 let laptops=[],sales=[],customers=[],warranties=[];
 
-// Check login
 const user=JSON.parse(sessionStorage.getItem('user')||'null');
 if(!user){window.location.href='/login.html';}
 document.getElementById('userInfo').textContent=`👤 ${user.username} (${user.role})`;
@@ -158,7 +186,6 @@ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
 event.target.classList.add('active');
 }
 
-// Load all data
 async function loadAll(){
 try{
 laptops=await(await fetch(API+'/laptops')).json();
@@ -173,7 +200,6 @@ function renderAll(){
 renderStats();renderLaptops();renderSales();renderCustomers();renderWarranties();renderAlerts();renderReport();
 }
 
-// AUTOMATED: Calculate stats
 function renderStats(){
 document.getElementById('statLaptops').textContent=laptops.length;
 document.getElementById('statSales').textContent=sales.length;
@@ -185,7 +211,6 @@ const expiring=warranties.filter(w=>{const d=new Date(w.expiresAt);const now=new
 document.getElementById('statWarranty').textContent=expiring.length;
 }
 
-// AUTOMATED: Generate alerts
 function renderAlerts(){
 const alerts=[];
 laptops.filter(l=>l.quantity<5).forEach(l=>alerts.push({type:'danger',msg:`⚠️ LOW STOCK: ${l.brand} ${l.model} - Only ${l.quantity} left! Reorder suggested.`}));
@@ -198,7 +223,14 @@ document.getElementById('recentAlerts').innerHTML=alerts.slice(0,3).map(a=>`<div
 }
 
 function renderLaptops(){
-document.getElementById('laptopsTable').innerHTML=laptops.map(l=>`<tr><td>${l.brand}</td><td>${l.model}</td><td>${l.price} ETB</td><td>${l.quantity}</td><td>${l.warranty} yrs</td><td><button class="btn btn-danger btn-sm" onclick="deleteLaptop('${l._id}')">Delete</button></td></tr>`).join('');
+document.getElementById('laptopsTable').innerHTML=laptops.map(l=>`<tr>
+<td>${l.image?`<img src="${l.image}" class="laptop-thumb">`:'💻'}</td>
+<td>${l.brand}</td><td>${l.model}</td><td>${l.price} ETB</td><td>${l.quantity}</td><td>${l.warranty} yrs</td>
+<td>
+<button class="btn btn-warning btn-sm" onclick="openEdit('${l._id}')">✏️ Edit</button>
+<button class="btn btn-danger btn-sm" onclick="deleteLaptop('${l._id}')">🗑️</button>
+</td>
+</tr>`).join('');
 document.getElementById('saleLaptop').innerHTML=laptops.filter(l=>l.quantity>0).map(l=>`<option value="${l._id}">${l.brand} ${l.model} (${l.quantity} left) - ${l.price} ETB</option>`).join('');
 }
 
@@ -217,7 +249,6 @@ document.getElementById('warrantyTable').innerHTML=warranties.map(w=>{const d=ne
 return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`;}).join('');
 }
 
-// AUTOMATED: Generate report
 function renderReport(){
 const period=document.getElementById('reportPeriod').value;
 const now=new Date();const cutoff=new Date();
@@ -238,7 +269,7 @@ ${topSeller?`Top Seller: <strong>${topSeller[0]}</strong> (${topSeller[1]} units
 }
 function generateReport(){renderReport();}
 
-// Actions
+// Add Laptop
 async function addLaptop(){
 const fd=new FormData();
 fd.append('brand',document.getElementById('invBrand').value);
@@ -253,12 +284,48 @@ await fetch(API+'/laptops',{method:'POST',body:fd});
 alert('✅ Laptop added!');loadAll();
 }
 
+// Edit Laptop - Open Modal
+function openEdit(id){
+const laptop=laptops.find(l=>l._id===id);
+if(!laptop)return;
+document.getElementById('editId').value=id;
+document.getElementById('editBrand').value=laptop.brand;
+document.getElementById('editModel').value=laptop.model;
+document.getElementById('editPrice').value=laptop.price;
+document.getElementById('editQuantity').value=laptop.quantity;
+document.getElementById('editWarranty').value=parseInt(laptop.warranty)||2;
+document.getElementById('editCost').value=laptop.costPrice||0;
+document.getElementById('editImage').value='';
+document.getElementById('editModal').classList.add('show');
+}
+
+function closeEdit(){
+document.getElementById('editModal').classList.remove('show');
+}
+
+// Edit Laptop - Save
+async function saveEdit(){
+const id=document.getElementById('editId').value;
+const fd=new FormData();
+fd.append('brand',document.getElementById('editBrand').value);
+fd.append('model',document.getElementById('editModel').value);
+fd.append('price',document.getElementById('editPrice').value);
+fd.append('quantity',document.getElementById('editQuantity').value);
+fd.append('warranty',document.getElementById('editWarranty').value+' years');
+fd.append('costPrice',document.getElementById('editCost').value);
+const img=document.getElementById('editImage').files[0];
+if(img)fd.append('image',img);
+await fetch(API+'/laptops/'+id,{method:'PUT',body:fd});
+alert('✅ Laptop updated!');
+closeEdit();
+loadAll();
+}
+
 async function deleteLaptop(id){
 if(!confirm('Delete this laptop?'))return;
 await fetch(API+'/laptops/'+id,{method:'DELETE'});loadAll();
 }
 
-// AUTOMATED: Complete sale + update inventory + create invoice + create warranty
 async function completeSale(){
 const laptopId=document.getElementById('saleLaptop').value;
 const customerId=document.getElementById('saleCustomer').value;
@@ -283,7 +350,7 @@ alert('✅ Customer added!');loadAll();
 }
 
 loadAll();
-setInterval(loadAll,30000); // AUTOMATED: refresh every 30s
+setInterval(loadAll,30000);
 </script>
 </body>
 </html>
