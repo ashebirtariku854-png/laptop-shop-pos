@@ -106,7 +106,6 @@ tr:hover{background:#f8f9fa}
 .change-pw-btn{background:#f39c12;color:white;border:none;padding:8px 15px;border-radius:8px;cursor:pointer;font-weight:600}
 .change-pw-btn:hover{opacity:0.9}
 
-/* 🆕 NEW: Analytics Styles */
 .analytics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-bottom:20px}
 .analytics-card{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
 .analytics-card h3{color:#333;margin-bottom:15px;font-size:1.1em}
@@ -141,6 +140,28 @@ tr:hover{background:#f8f9fa}
 .period-box.previous{background:#f8f9fa;border:2px solid #e0e0e0}
 .period-label{font-size:0.85em;color:#666;margin-bottom:5px}
 .period-value{font-size:1.5em;font-weight:bold;color:#333}
+
+/* 🆕 NEW: Email Settings Styles */
+.email-status{display:inline-block;padding:5px 15px;border-radius:20px;font-weight:600;font-size:0.9em;margin-bottom:15px}
+.email-enabled{background:#d4edda;color:#155724}
+.email-disabled{background:#f8d7da;color:#721c24}
+.toggle-switch{position:relative;display:inline-block;width:60px;height:30px}
+.toggle-switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#ccc;transition:0.4s;border-radius:30px}
+.slider:before{position:absolute;content:"";height:22px;width:22px;left:4px;bottom:4px;background-color:white;transition:0.4s;border-radius:50%}
+input:checked + .slider{background-color:#27ae60}
+input:checked + .slider:before{transform:translateX(30px)}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:15px;border-bottom:1px solid #eee}
+.setting-row:last-child{border-bottom:none}
+.setting-label{font-weight:600;color:#333}
+.setting-desc{font-size:0.85em;color:#666;margin-top:3px}
+.email-log-sent{background:#d4edda;color:#155724;padding:3px 8px;border-radius:5px;font-size:0.8em;font-weight:600}
+.email-log-failed{background:#f8d7da;color:#721c24;padding:3px 8px;border-radius:5px;font-size:0.8em;font-weight:600}
+.email-log-pending{background:#fff3cd;color:#856404;padding:3px 8px;border-radius:5px;font-size:0.8em;font-weight:600}
+.gmail-help{background:#e8f4fd;border-left:4px solid #667eea;padding:15px;border-radius:8px;margin-bottom:20px}
+.gmail-help h4{color:#0c5460;margin-bottom:10px}
+.gmail-help ol{margin-left:20px;color:#555;font-size:0.9em}
+.gmail-help li{margin:5px 0}
 </style>
 </head>
 <body>
@@ -181,6 +202,8 @@ tr:hover{background:#f8f9fa}
 <div class="tab" onclick="showTab('alerts')" data-role="admin,manager,cashier">⚠️ Alerts</div>
 <div class="tab" onclick="showTab('users')" data-role="admin">👥 Users</div>
 <div class="tab" onclick="showTab('activity')" data-role="admin">📝 Activity Logs</div>
+<div class="tab" onclick="showTab('email-settings')" data-role="admin">📧 Email Settings</div>
+<div class="tab" onclick="showTab('email-logs')" data-role="admin">📬 Email Logs</div>
 </div>
 
 <div class="content">
@@ -265,7 +288,6 @@ tr:hover{background:#f8f9fa}
 </div>
 </div>
 
-<!-- 🆕 NEW: Analytics Tab -->
 <div id="analytics" class="tab-content hidden">
 <div class="panel">
 <h2>📊 Advanced Analytics Dashboard</h2>
@@ -278,7 +300,6 @@ tr:hover{background:#f8f9fa}
 </select>
 </div>
 
-<!-- Period Comparison -->
 <div class="period-comparison" style="margin-bottom:20px">
 <div class="period-box current">
 <div class="period-label">📅 Current Period</div>
@@ -290,7 +311,6 @@ tr:hover{background:#f8f9fa}
 </div>
 </div>
 
-<!-- Forecast Cards -->
 <div class="analytics-grid">
 <div class="forecast-card">
 <h4>💰 Revenue Forecast (Next 30 Days)</h4>
@@ -304,13 +324,11 @@ tr:hover{background:#f8f9fa}
 </div>
 </div>
 
-<!-- Sales Trend Chart -->
 <div class="analytics-card" style="margin-bottom:20px">
 <h3>📈 Sales Trend Over Time</h3>
 <div class="chart-container"><canvas id="salesTrendChart"></canvas></div>
 </div>
 
-<!-- Top Customers -->
 <div class="analytics-grid">
 <div class="analytics-card">
 <h3>🏆 Top Customers by Revenue</h3>
@@ -322,7 +340,6 @@ tr:hover{background:#f8f9fa}
 </div>
 </div>
 
-<!-- Inventory Predictions -->
 <div class="analytics-card" style="margin-top:20px">
 <h3>📦 Inventory Predictions (Based on Sales Velocity)</h3>
 <div id="inventoryPredictions"></div>
@@ -352,6 +369,105 @@ tr:hover{background:#f8f9fa}
 <div class="panel">
 <h2>📝 Activity Logs</h2>
 <table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th></tr></thead><tbody id="activityTable"></tbody></table>
+</div>
+</div>
+
+<!-- 🆕 NEW: Email Settings Tab -->
+<div id="email-settings" class="tab-content hidden">
+<div class="panel">
+<h2>📧 Email Settings</h2>
+<div id="emailStatusBadge"></div>
+
+<div class="gmail-help">
+<h4>📖 How to Setup Gmail SMTP:</h4>
+<ol>
+<li>Go to <strong>Google Account</strong> → Security</li>
+<li>Enable <strong>2-Step Verification</strong></li>
+<li>Go to <strong>App Passwords</strong> section</li>
+<li>Generate new app password for "Mail"</li>
+<li>Copy the 16-character password and paste below</li>
+</ol>
+</div>
+
+<div class="form-row">
+<div class="form-group"><label>SMTP Host</label><input type="text" id="smtpHost" placeholder="smtp.gmail.com"></div>
+<div class="form-group"><label>SMTP Port</label><input type="number" id="smtpPort" placeholder="587"></div>
+</div>
+<div class="form-row">
+<div class="form-group"><label>SMTP Username (Email)</label><input type="email" id="smtpUser" placeholder="your-email@gmail.com"></div>
+<div class="form-group"><label>SMTP Password (App Password)</label><input type="password" id="smtpPass" placeholder="App password (16 chars)"></div>
+</div>
+<div class="form-row">
+<div class="form-group"><label>From Email</label><input type="email" id="fromEmail" placeholder="your-email@gmail.com"></div>
+<div class="form-group"><label>From Name</label><input type="text" id="fromName" placeholder="Laptop Shop POS"></div>
+</div>
+<div class="form-group"><label>Admin Email (for alerts)</label><input type="email" id="adminEmail" placeholder="admin@yourshop.com"></div>
+
+<h3 style="margin:20px 0 10px;color:#333">🔔 Email Features:</h3>
+<div class="setting-row">
+<div>
+<div class="setting-label">Enable Email System</div>
+<div class="setting-desc">Master switch for all email features</div>
+</div>
+<label class="toggle-switch">
+<input type="checkbox" id="emailEnabled">
+<span class="slider"></span>
+</label>
+</div>
+<div class="setting-row">
+<div>
+<div class="setting-label">📝 Send Invoice Emails</div>
+<div class="setting-desc">Send invoice to customer after sale</div>
+</div>
+<label class="toggle-switch">
+<input type="checkbox" id="sendInvoice">
+<span class="slider"></span>
+</label>
+</div>
+<div class="setting-row">
+<div>
+<div class="setting-label">⏰ Warranty Expiry Alerts</div>
+<div class="setting-desc">Notify admin when warranty expires soon</div>
+</div>
+<label class="toggle-switch">
+<input type="checkbox" id="sendWarrantyAlert">
+<span class="slider"></span>
+</label>
+</div>
+<div class="setting-row">
+<div>
+<div class="setting-label">📊 Daily Sales Report</div>
+<div class="setting-desc">Send daily summary to admin at 8 AM</div>
+</div>
+<label class="toggle-switch">
+<input type="checkbox" id="sendDailyReport">
+<span class="slider"></span>
+</label>
+</div>
+<div class="setting-row">
+<div>
+<div class="setting-label">🎉 Welcome Email</div>
+<div class="setting-desc">Send welcome email to new customers</div>
+</div>
+<label class="toggle-switch">
+<input type="checkbox" id="sendWelcomeEmail">
+<span class="slider"></span>
+</label>
+</div>
+
+<div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
+<button class="btn btn-primary" onclick="saveEmailSettings()">💾 Save Settings</button>
+<button class="btn btn-info" onclick="testEmail()">🧪 Send Test Email</button>
+</div>
+<div id="emailSettingsMsg" style="margin-top:15px;padding:10px;border-radius:8px;display:none"></div>
+</div>
+</div>
+
+<!-- 🆕 NEW: Email Logs Tab -->
+<div id="email-logs" class="tab-content hidden">
+<div class="panel">
+<h2>📬 Email Logs</h2>
+<table><thead><tr><th>Time</th><th>To</th><th>Subject</th><th>Type</th><th>Status</th><th>Error</th></tr></thead><tbody id="emailLogsTable"></tbody></table>
 </div>
 </div>
 
@@ -409,7 +525,7 @@ tr:hover{background:#f8f9fa}
 
 <script>
 const API='/api';
-let laptops=[],sales=[],customers=[],warranties=[],notifications=[],users=[],activityLogs=[];
+let laptops=[],sales=[],customers=[],warranties=[],notifications=[],users=[],activityLogs=[],emailLogs=[];
 let revenueChart=null,bestSellerChart=null,salesTrendChart=null;
 
 function getAuthHeaders() {
@@ -454,6 +570,8 @@ function showTab(name) {
     if (name === 'analytics') generateAnalytics();
     if (name === 'users') loadUsers();
     if (name === 'activity') loadActivityLogs();
+    if (name === 'email-settings') loadEmailSettings();
+    if (name === 'email-logs') loadEmailLogs();
 }
 
 function toggleNotifications() {
@@ -623,7 +741,6 @@ function generateReport() {
         }).join('') : '<tr><td colspan="6" style="text-align:center;color:#999">No sales data for this period</td></tr>'}</tbody></table></div>`;
 }
 
-// 🆕 NEW: Analytics Functions
 function generateAnalytics() {
     const days = parseInt(document.getElementById('analyticsPeriod').value);
     const now = new Date();
@@ -643,7 +760,6 @@ function generateAnalytics() {
     document.getElementById('currentRevenue').textContent = currentRevenue.toLocaleString() + ' ETB';
     document.getElementById('previousRevenue').textContent = previousRevenue.toLocaleString() + ' ETB';
     
-    // Forecast (simple linear projection)
     const dailyAvgRevenue = days > 0 ? currentRevenue / days : 0;
     const dailyAvgSales = days > 0 ? currentSalesCount / days : 0;
     const revenueForecast = dailyAvgRevenue * 30;
@@ -652,7 +768,6 @@ function generateAnalytics() {
     document.getElementById('revenueForecast').textContent = revenueForecast.toLocaleString() + ' ETB';
     document.getElementById('salesForecast').textContent = salesForecast;
     
-    // Trends
     const revenueChange = previousRevenue > 0 ? ((currentRevenue - previousRevenue) / previousRevenue * 100).toFixed(1) : 0;
     const salesChange = previousSalesCount > 0 ? ((currentSalesCount - previousSalesCount) / previousSalesCount * 100).toFixed(1) : 0;
     
@@ -666,7 +781,6 @@ function generateAnalytics() {
     else if (salesChange < 0) salesTrendEl.innerHTML = `📉 Trend: ${salesChange}% vs previous period`;
     else salesTrendEl.innerHTML = `➡️ Trend: No change`;
     
-    // Sales Trend Chart (daily breakdown)
     const dailyData = {};
     currentSales.forEach(s => {
         const date = new Date(s.date).toLocaleDateString();
@@ -697,7 +811,6 @@ function generateAnalytics() {
         }
     });
     
-    // Top Customers by Revenue
     const customerRevenue = {};
     const customerPurchases = {};
     currentSales.forEach(s => {
@@ -731,7 +844,6 @@ function generateAnalytics() {
         </div>
     `).join('') : '<div style="text-align:center;color:#999;padding:20px">No customer data yet</div>';
     
-    // Inventory Predictions
     const laptopSales = {};
     currentSales.forEach(s => {
         const key = s.laptopBrand + ' ' + s.laptopModel;
@@ -742,11 +854,11 @@ function generateAnalytics() {
         const name = l.brand + ' ' + l.model;
         const sold = laptopSales[name] || 0;
         const dailyVelocity = days > 0 ? sold / days : 0;
-        const daysUntilOut = l.quantity > 0 ? Math.ceil(l.quantity / dailyVelocity) : Infinity;
+        const daysUntilOut = l.quantity > 0 && dailyVelocity > 0 ? Math.ceil(l.quantity / dailyVelocity) : Infinity;
         
         let status = 'good';
         let icon = '✅';
-        let message = `${Math.round(daysUntilOut)} days until out of stock`;
+        let message = daysUntilOut === Infinity ? 'No sales yet' : `${Math.round(daysUntilOut)} days until out of stock`;
         
         if (daysUntilOut < 7) { status = 'urgent'; icon = '🚨'; message = `URGENT: Only ${Math.round(daysUntilOut)} days left!`; }
         else if (daysUntilOut < 30) { status = 'warning'; icon = '⚠️'; message = `Warning: ${Math.round(daysUntilOut)} days left`; }
@@ -855,7 +967,7 @@ async function completeSale() {
     const customer = customers.find(c => c._id === customerId);
     if (laptop.quantity < qty) { alert('❌ Not enough stock!'); return; }
     const res = await fetch(API + '/sales', { method: 'POST', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ laptopId, customerId, quantity: qty, payment }) });
-    if (res.ok) { alert('✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created\n🔔 Notification auto-created'); loadAll(); }
+    if (res.ok) { alert('✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created\n🔔 Notification auto-created\n📧 Invoice email sent (if enabled)'); loadAll(); }
     else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
 }
 
@@ -865,7 +977,7 @@ async function addCustomer() {
     const email = document.getElementById('custEmail').value;
     if (!name) { alert('Name required'); return; }
     const res = await fetch(API + '/customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, email }) });
-    if (res.ok) { alert('✅ Customer added!'); loadAll(); }
+    if (res.ok) { alert('✅ Customer added!\n🎉 Welcome email sent (if enabled)'); loadAll(); }
     else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
 }
 
@@ -952,6 +1064,133 @@ function renderActivityLogs() {
             <td>${log.details || '-'}</td>
         </tr>`;
     }).join('');
+}
+
+// 🆕 NEW: Email Settings Functions
+async function loadEmailSettings() {
+    try {
+        const settings = await (await fetch(API + '/email-settings', { headers: getAuthHeaders() })).json();
+        document.getElementById('smtpHost').value = settings.smtpHost || 'smtp.gmail.com';
+        document.getElementById('smtpPort').value = settings.smtpPort || 587;
+        document.getElementById('smtpUser').value = settings.smtpUser || '';
+        document.getElementById('smtpPass').value = settings.smtpPass || '';
+        document.getElementById('fromEmail').value = settings.fromEmail || '';
+        document.getElementById('fromName').value = settings.fromName || 'Laptop Shop POS';
+        document.getElementById('adminEmail').value = settings.adminEmail || '';
+        document.getElementById('emailEnabled').checked = settings.enabled || false;
+        document.getElementById('sendInvoice').checked = settings.sendInvoice !== false;
+        document.getElementById('sendWarrantyAlert').checked = settings.sendWarrantyAlert !== false;
+        document.getElementById('sendDailyReport').checked = settings.sendDailyReport !== false;
+        document.getElementById('sendWelcomeEmail').checked = settings.sendWelcomeEmail !== false;
+        
+        const badge = document.getElementById('emailStatusBadge');
+        if (settings.enabled) {
+            badge.innerHTML = '<span class="email-status email-enabled">✅ Email System Active</span>';
+        } else {
+            badge.innerHTML = '<span class="email-status email-disabled">❌ Email System Disabled</span>';
+        }
+    } catch (e) { console.error('Email settings error:', e); }
+}
+
+async function saveEmailSettings() {
+    const msg = document.getElementById('emailSettingsMsg');
+    const settings = {
+        smtpHost: document.getElementById('smtpHost').value,
+        smtpPort: parseInt(document.getElementById('smtpPort').value),
+        smtpUser: document.getElementById('smtpUser').value,
+        smtpPass: document.getElementById('smtpPass').value,
+        fromEmail: document.getElementById('fromEmail').value,
+        fromName: document.getElementById('fromName').value,
+        adminEmail: document.getElementById('adminEmail').value,
+        enabled: document.getElementById('emailEnabled').checked,
+        sendInvoice: document.getElementById('sendInvoice').checked,
+        sendWarrantyAlert: document.getElementById('sendWarrantyAlert').checked,
+        sendDailyReport: document.getElementById('sendDailyReport').checked,
+        sendWelcomeEmail: document.getElementById('sendWelcomeEmail').checked
+    };
+    
+    const res = await fetch(API + '/email-settings', {
+        method: 'PUT',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings)
+    });
+    
+    if (res.ok) {
+        msg.textContent = '✅ Email settings saved successfully!';
+        msg.style.background = '#e8fde8';
+        msg.style.color = '#27ae60';
+        msg.style.display = 'block';
+        loadEmailSettings();
+        setTimeout(() => { msg.style.display = 'none'; }, 3000);
+    } else {
+        const data = await res.json();
+        msg.textContent = '❌ ' + (data.error || 'Failed to save');
+        msg.style.background = '#fde8e8';
+        msg.style.color = '#e74c3c';
+        msg.style.display = 'block';
+    }
+}
+
+async function testEmail() {
+    const msg = document.getElementById('emailSettingsMsg');
+    const to = document.getElementById('adminEmail').value || document.getElementById('smtpUser').value;
+    
+    if (!to) {
+        msg.textContent = '❌ Please enter Admin Email or SMTP Username first!';
+        msg.style.background = '#fde8e8';
+        msg.style.color = '#e74c3c';
+        msg.style.display = 'block';
+        return;
+    }
+    
+    msg.textContent = '⏳ Sending test email...';
+    msg.style.background = '#e8f4fd';
+    msg.style.color = '#0c5460';
+    msg.style.display = 'block';
+    
+    const res = await fetch(API + '/email/test', {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to })
+    });
+    
+    const data = await res.json();
+    
+    if (res.ok) {
+        msg.textContent = `✅ Test email sent to ${to}! Check your inbox.`;
+        msg.style.background = '#e8fde8';
+        msg.style.color = '#27ae60';
+    } else {
+        msg.textContent = '❌ ' + (data.error || 'Failed to send test email');
+        msg.style.background = '#fde8e8';
+        msg.style.color = '#e74c3c';
+    }
+    msg.style.display = 'block';
+}
+
+async function loadEmailLogs() {
+    try {
+        emailLogs = await (await fetch(API + '/email-logs', { headers: getAuthHeaders() })).json();
+        renderEmailLogs();
+    } catch (e) { console.error(e); }
+}
+
+function renderEmailLogs() {
+    document.getElementById('emailLogsTable').innerHTML = emailLogs.map(log => {
+        const time = new Date(log.sentAt).toLocaleString();
+        let statusClass = 'email-log-pending';
+        if (log.status === 'sent') statusClass = 'email-log-sent';
+        else if (log.status === 'failed') statusClass = 'email-log-failed';
+        
+        return `<tr>
+            <td>${time}</td>
+            <td>${log.to}</td>
+            <td>${log.subject}</td>
+            <td>${log.type}</td>
+            <td><span class="${statusClass}">${log.status}</span></td>
+            <td style="color:#e74c3c;font-size:0.85em">${log.error || '-'}</td>
+        </tr>`;
+    }).join('') || '<tr><td colspan="6" style="text-align:center;color:#999;padding:20px">No emails sent yet</td></tr>';
 }
 
 function openChangePassword() {
