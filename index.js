@@ -6,7 +6,7 @@ const cors = require('cors');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 require('dotenv').config();
 
 const app = express();
@@ -28,6 +28,9 @@ cloudinary.config({
 // 🔐 JWT Secret
 const JWT_SECRET = process.env.JWT_SECRET || 'laptop-shop-secret-key-2026';
 const JWT_EXPIRES = '7d';
+
+// 📧 NEW: Resend client (initialized later with API key from DB)
+let resend = null;
 
 // ==================== SCHEMAS ====================
 
@@ -104,13 +107,10 @@ const activityLogSchema = new mongoose.Schema({
 });
 const ActivityLog = mongoose.model('ActivityLog', activityLogSchema);
 
-// 📧 NEW: Email Settings Schema
+// 📧 NEW: Email Settings Schema (Resend-based)
 const emailSettingsSchema = new mongoose.Schema({
-  smtpHost: { type: String, default: 'smtp.gmail.com' },
-  smtpPort: { type: Number, default: 587 },
-  smtpUser: String,
-  smtpPass: String,
-  fromEmail: String,
+  resendApiKey: String,
+  fromEmail: { type: String, default: 'onboarding@resend.dev' },
   fromName: { type: String, default: 'Laptop Shop POS' },
   enabled: { type: Boolean, default: false },
   sendInvoice: { type: Boolean, default: true },
@@ -162,7 +162,7 @@ async function checkWarrantyExpiry() {
       await createNotification('warranty_expiry', '⏰ Warranty Expiring Soon',
         `${w.customerName} - ${w.laptopModel} warranty expires on ${new Date(w.expiresAt).toLocaleDateString()}`, '⏰', w._id);
       
-      // 📧 NEW: Send email alert
+      // 📧 NEW: Send email alert via Resend
       await sendWarrantyExpiryEmail(w);
     }
   } catch (err) { console.error('❌ Warranty check error:', err.message); }
@@ -201,6 +201,17 @@ function requireRole(...roles) {
   };
 }
 
+// 📧 NEW: Initialize Resend client
+function initResend(apiKey) {
+  if (apiKey && apiKey.startsWith('re_')) {
+    resend = new Resend(apiKey);
+    console.log('📧 Resend client initialized');
+    return true;
+  }
+  resend = null;
+  return false;
+}
+
 // 🔐 Auto-create initial admin
 async function createInitialAdmin() {
   try {
@@ -221,6 +232,9 @@ async function createInitialAdmin() {
     if (!emailSettingsExist) {
       await new EmailSettings({}).save();
       console.log('📧 Default email settings created');
+    } else if (emailSettingsExist.resendApiKey) {
+      // Initialize Resend if API key exists
+      initResend(emailSettingsExist.resendApiKey);
     }
   } catch (err) { console.error('❌ Admin creation error:', err.message); }
 }
@@ -228,24 +242,7 @@ createInitialAdmin();
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-// ==================== 📧 EMAIL FUNCTIONS ====================
-
-// 📧 NEW: Get transporter
-async function getTransporter() {
-  const settings = await EmailSettings.findOne();
-  if (!settings || !settings.enabled || !settings.smtpUser || !settings.smtpPass) {
-    return null;
-  }
-  return nodemailer.createTransport({
-    host: settings.smtpHost,
-    port: settings.smtpPort,
-    secure: false,
-    auth: {
-      user: settings.smtpUser,
-      pass: settings.smtpPass
-    }
-  });
-}
+// ==================== 📧 EMAIL FUNCTIONS (Resend) ====================
 
 // 📧 NEW: Log email
 async function logEmail(to, subject, type, status, error = '') {
@@ -254,19 +251,16 @@ async function logEmail(to, subject, type, status, error = '') {
   } catch (err) { console.error('❌ Email log error:', err.message); }
 }
 
-// 📧 NEW: Send Invoice Email
+// 📧 NEW: Send Invoice Email via Resend
 async function sendInvoiceEmail(sale, customer) {
   try {
     const settings = await EmailSettings.findOne();
-    if (!settings || !settings.enabled || !settings.sendInvoice) return;
+    if (!settings || !settings.enabled || !settings.sendInvoice || !resend) return;
     if (!customer.email) return;
     
-    const transporter = await getTransporter();
-    if (!transporter) return;
-    
-    const mailOptions = {
-      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
-      to: customer.email,
+    const { data, error } = await resend.emails.send({
+      from: `${settings.fromName} <${settings.fromEmail}>`,
+      to: [customer.email],
       subject: `🧾 Invoice ${sale.invoiceNo} - Laptop Shop POS`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -304,30 +298,30 @@ async function sendInvoiceEmail(sale, customer) {
           </div>
         </div>
       `
-    };
+    });
     
-    const info = await transporter.sendMail(mailOptions);
-    await logEmail(customer.email, mailOptions.subject, 'invoice', 'sent');
-    console.log(`📧 Invoice email sent to ${customer.email}: ${info.messageId}`);
+    if (error) {
+      await logEmail(customer.email, `Invoice ${sale.invoiceNo}`, 'invoice', 'failed', error.message);
+      console.error('❌ Invoice email error:', error);
+    } else {
+      await logEmail(customer.email, `Invoice ${sale.invoiceNo}`, 'invoice', 'sent');
+      console.log(`📧 Invoice email sent to ${customer.email}: ${data.id}`);
+    }
   } catch (err) {
     await logEmail(customer?.email || '', 'Invoice', 'invoice', 'failed', err.message);
     console.error('❌ Invoice email error:', err.message);
   }
 }
 
-// 📧 NEW: Send Warranty Expiry Email
+// 📧 NEW: Send Warranty Expiry Email via Resend
 async function sendWarrantyExpiryEmail(warranty) {
   try {
     const settings = await EmailSettings.findOne();
-    if (!settings || !settings.enabled || !settings.sendWarrantyAlert) return;
-    if (!settings.adminEmail) return;
+    if (!settings || !settings.enabled || !settings.sendWarrantyAlert || !settings.adminEmail || !resend) return;
     
-    const transporter = await getTransporter();
-    if (!transporter) return;
-    
-    const mailOptions = {
-      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
-      to: settings.adminEmail,
+    const { data, error } = await resend.emails.send({
+      from: `${settings.fromName} <${settings.fromEmail}>`,
+      to: [settings.adminEmail],
       subject: `⏰ Warranty Expiring Soon - ${warranty.laptopModel}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -346,22 +340,22 @@ async function sendWarrantyExpiryEmail(warranty) {
           </div>
         </div>
       `
-    };
+    });
     
-    const info = await transporter.sendMail(mailOptions);
-    await logEmail(settings.adminEmail, mailOptions.subject, 'warranty_alert', 'sent');
-    console.log(`📧 Warranty alert sent to admin: ${info.messageId}`);
-  } catch (err) {
-    console.error('❌ Warranty email error:', err.message);
-  }
+    if (error) {
+      await logEmail(settings.adminEmail, `Warranty ${warranty.laptopModel}`, 'warranty_alert', 'failed', error.message);
+    } else {
+      await logEmail(settings.adminEmail, `Warranty ${warranty.laptopModel}`, 'warranty_alert', 'sent');
+      console.log(`📧 Warranty alert sent to admin: ${data.id}`);
+    }
+  } catch (err) { console.error('❌ Warranty email error:', err.message); }
 }
 
-// 📧 NEW: Send Daily Report Email
+// 📧 NEW: Send Daily Report Email via Resend
 async function sendDailyReport() {
   try {
     const settings = await EmailSettings.findOne();
-    if (!settings || !settings.enabled || !settings.sendDailyReport) return;
-    if (!settings.adminEmail) return;
+    if (!settings || !settings.enabled || !settings.sendDailyReport || !settings.adminEmail || !resend) return;
     
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
@@ -373,14 +367,11 @@ async function sendDailyReport() {
     
     if (dailySales.length === 0) return;
     
-    const transporter = await getTransporter();
-    if (!transporter) return;
-    
     const totalRevenue = dailySales.reduce((s, x) => s + x.total, 0);
     
-    const mailOptions = {
-      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
-      to: settings.adminEmail,
+    const { data, error } = await resend.emails.send({
+      from: `${settings.fromName} <${settings.fromEmail}>`,
+      to: [settings.adminEmail],
       subject: `📊 Daily Sales Report - ${yesterday.toLocaleDateString()}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -417,29 +408,26 @@ async function sendDailyReport() {
           </div>
         </div>
       `
-    };
+    });
     
-    const info = await transporter.sendMail(mailOptions);
-    await logEmail(settings.adminEmail, mailOptions.subject, 'daily_report', 'sent');
-    console.log(`📧 Daily report sent to admin: ${info.messageId}`);
-  } catch (err) {
-    console.error('❌ Daily report email error:', err.message);
-  }
+    if (error) {
+      await logEmail(settings.adminEmail, 'Daily Report', 'daily_report', 'failed', error.message);
+    } else {
+      await logEmail(settings.adminEmail, 'Daily Report', 'daily_report', 'sent');
+      console.log(`📧 Daily report sent to admin: ${data.id}`);
+    }
+  } catch (err) { console.error('❌ Daily report email error:', err.message); }
 }
 
-// 📧 NEW: Send Welcome Email
+// 📧 NEW: Send Welcome Email via Resend
 async function sendWelcomeEmail(customer) {
   try {
     const settings = await EmailSettings.findOne();
-    if (!settings || !settings.enabled || !settings.sendWelcomeEmail) return;
-    if (!customer.email) return;
+    if (!settings || !settings.enabled || !settings.sendWelcomeEmail || !customer.email || !resend) return;
     
-    const transporter = await getTransporter();
-    if (!transporter) return;
-    
-    const mailOptions = {
-      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
-      to: customer.email,
+    const { data, error } = await resend.emails.send({
+      from: `${settings.fromName} <${settings.fromEmail}>`,
+      to: [customer.email],
       subject: `🎉 Welcome to Laptop Shop POS!`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -460,28 +448,27 @@ async function sendWelcomeEmail(customer) {
           </div>
         </div>
       `
-    };
+    });
     
-    const info = await transporter.sendMail(mailOptions);
-    await logEmail(customer.email, mailOptions.subject, 'welcome', 'sent');
-    console.log(`📧 Welcome email sent to ${customer.email}: ${info.messageId}`);
-  } catch (err) {
-    console.error('❌ Welcome email error:', err.message);
-  }
+    if (error) {
+      await logEmail(customer.email, 'Welcome', 'welcome', 'failed', error.message);
+    } else {
+      await logEmail(customer.email, 'Welcome', 'welcome', 'sent');
+      console.log(`📧 Welcome email sent to ${customer.email}: ${data.id}`);
+    }
+  } catch (err) { console.error('❌ Welcome email error:', err.message); }
 }
 
-// 📧 NEW: Send Test Email
+// 📧 NEW: Send Test Email via Resend
 async function sendTestEmail(to) {
   try {
     const settings = await EmailSettings.findOne();
     if (!settings || !settings.enabled) return { success: false, error: 'Email not enabled' };
+    if (!resend) return { success: false, error: 'Resend not configured' };
     
-    const transporter = await getTransporter();
-    if (!transporter) return { success: false, error: 'SMTP not configured' };
-    
-    const mailOptions = {
-      from: `"${settings.fromName}" <${settings.fromEmail || settings.smtpUser}>`,
-      to: to,
+    const { data, error } = await resend.emails.send({
+      from: `${settings.fromName} <${settings.fromEmail}>`,
+      to: [to],
       subject: '🧪 Test Email - Laptop Shop POS',
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -495,11 +482,15 @@ async function sendTestEmail(to) {
           </div>
         </div>
       `
-    };
+    });
     
-    const info = await transporter.sendMail(mailOptions);
-    await logEmail(to, mailOptions.subject, 'test', 'sent');
-    return { success: true, messageId: info.messageId };
+    if (error) {
+      await logEmail(to, 'Test Email', 'test', 'failed', error.message);
+      return { success: false, error: error.message };
+    } else {
+      await logEmail(to, 'Test Email', 'test', 'sent');
+      return { success: true, id: data.id };
+    }
   } catch (err) {
     await logEmail(to, 'Test Email', 'test', 'failed', err.message);
     return { success: false, error: err.message };
@@ -516,7 +507,6 @@ function scheduleDailyReport() {
   
   setTimeout(() => {
     sendDailyReport();
-    // Schedule for next day
     setInterval(sendDailyReport, 24 * 60 * 60 * 1000);
   }, msUntil8AM);
 }
@@ -644,7 +634,7 @@ app.get('/api/activity-logs', authenticate, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ==================== 📧 EMAIL SETTINGS ENDPOINTS ====================
+// ==================== 📧 EMAIL SETTINGS ENDPOINTS (Resend) ====================
 
 // 📧 NEW: Get email settings
 app.get('/api/email-settings', authenticate, requireRole('admin'), async (req, res) => {
@@ -655,21 +645,27 @@ app.get('/api/email-settings', authenticate, requireRole('admin'), async (req, r
       await newSettings.save();
       return res.json(newSettings);
     }
-    res.json(settings);
+    // Don't expose full API key in response (mask it)
+    const safeSettings = settings.toObject();
+    if (safeSettings.resendApiKey && safeSettings.resendApiKey.length > 10) {
+      safeSettings.resendApiKey = safeSettings.resendApiKey.substring(0, 6) + '...' + safeSettings.resendApiKey.substring(safeSettings.resendApiKey.length - 4);
+    }
+    res.json(safeSettings);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // 📧 NEW: Update email settings
 app.put('/api/email-settings', authenticate, requireRole('admin'), async (req, res) => {
   try {
-    const { smtpHost, smtpPort, smtpUser, smtpPass, fromEmail, fromName, enabled, sendInvoice, sendWarrantyAlert, sendDailyReport, sendWelcomeEmail, adminEmail } = req.body;
+    const { resendApiKey, fromEmail, fromName, enabled, sendInvoice, sendWarrantyAlert, sendDailyReport, sendWelcomeEmail, adminEmail } = req.body;
     
     const settings = await EmailSettings.findOne();
     if (settings) {
-      settings.smtpHost = smtpHost || settings.smtpHost;
-      settings.smtpPort = smtpPort || settings.smtpPort;
-      settings.smtpUser = smtpUser || settings.smtpUser;
-      settings.smtpPass = smtpPass || settings.smtpPass;
+      // Only update API key if a new one is provided (not masked)
+      if (resendApiKey && resendApiKey.startsWith('re_') && resendApiKey.length > 20) {
+        settings.resendApiKey = resendApiKey;
+        initResend(resendApiKey);
+      }
       settings.fromEmail = fromEmail || settings.fromEmail;
       settings.fromName = fromName || settings.fromName;
       settings.enabled = enabled !== undefined ? enabled : settings.enabled;
@@ -695,7 +691,7 @@ app.post('/api/email/test', authenticate, requireRole('admin'), async (req, res)
     
     const result = await sendTestEmail(to);
     if (result.success) {
-      res.json({ message: 'Test email sent successfully!', messageId: result.messageId });
+      res.json({ message: 'Test email sent successfully!', id: result.id });
     } else {
       res.status(500).json({ error: result.error });
     }
@@ -787,7 +783,7 @@ app.post('/api/customers', async (req, res) => {
     const customer = new Customer(req.body);
     await customer.save();
     
-    // 📧 NEW: Send welcome email
+    // 📧 NEW: Send welcome email via Resend
     await sendWelcomeEmail(customer);
     
     res.json(customer);
@@ -841,7 +837,7 @@ app.post('/api/sales', authenticate, async (req, res) => {
     await checkLowStock(laptop);
     await logActivity(req.user.id, req.user.username, 'SALE_COMPLETED', `Invoice: ${invoiceNo}, Total: ${sale.total} ETB`, req.ip);
     
-    // 📧 NEW: Send invoice email
+    // 📧 NEW: Send invoice email via Resend
     await sendInvoiceEmail(sale, customer);
     
     res.json({ sale, invoice: invoiceNo, warranty: warranty.serial });
