@@ -141,7 +141,7 @@ tr:hover{background:#f8f9fa}
 .period-label{font-size:0.85em;color:#666;margin-bottom:5px}
 .period-value{font-size:1.5em;font-weight:bold;color:#333}
 
-/* 🆕 NEW: Email Settings Styles */
+/* 🆕 NEW: Email Settings Styles (Resend) */
 .email-status{display:inline-block;padding:5px 15px;border-radius:20px;font-weight:600;font-size:0.9em;margin-bottom:15px}
 .email-enabled{background:#d4edda;color:#155724}
 .email-disabled{background:#f8d7da;color:#721c24}
@@ -158,10 +158,11 @@ input:checked + .slider:before{transform:translateX(30px)}
 .email-log-sent{background:#d4edda;color:#155724;padding:3px 8px;border-radius:5px;font-size:0.8em;font-weight:600}
 .email-log-failed{background:#f8d7da;color:#721c24;padding:3px 8px;border-radius:5px;font-size:0.8em;font-weight:600}
 .email-log-pending{background:#fff3cd;color:#856404;padding:3px 8px;border-radius:5px;font-size:0.8em;font-weight:600}
-.gmail-help{background:#e8f4fd;border-left:4px solid #667eea;padding:15px;border-radius:8px;margin-bottom:20px}
-.gmail-help h4{color:#0c5460;margin-bottom:10px}
-.gmail-help ol{margin-left:20px;color:#555;font-size:0.9em}
-.gmail-help li{margin:5px 0}
+.resend-help{background:#e8f4fd;border-left:4px solid #667eea;padding:15px;border-radius:8px;margin-bottom:20px}
+.resend-help h4{color:#0c5460;margin-bottom:10px}
+.resend-help ol{margin-left:20px;color:#555;font-size:0.9em}
+.resend-help li{margin:5px 0}
+.api-key-masked{font-family:monospace;background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:0.9em}
 </style>
 </head>
 <body>
@@ -372,36 +373,36 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 </div>
 
-<!-- 🆕 NEW: Email Settings Tab -->
+<!-- 🆕 NEW: Email Settings Tab (Resend) -->
 <div id="email-settings" class="tab-content hidden">
 <div class="panel">
-<h2>📧 Email Settings</h2>
+<h2>📧 Email Settings (Resend)</h2>
 <div id="emailStatusBadge"></div>
 
-<div class="gmail-help">
-<h4>📖 How to Setup Gmail SMTP:</h4>
+<div class="resend-help">
+<h4>📖 How to Setup Resend Email:</h4>
 <ol>
-<li>Go to <strong>Google Account</strong> → Security</li>
-<li>Enable <strong>2-Step Verification</strong></li>
-<li>Go to <strong>App Passwords</strong> section</li>
-<li>Generate new app password for "Mail"</li>
-<li>Copy the 16-character password and paste below</li>
+<li>Go to <strong><a href="https://resend.com" target="_blank">resend.com</a></strong> and create a free account</li>
+<li>Go to <strong>API Keys</strong> section (left sidebar)</li>
+<li>Click <strong>"+ Create API Key"</strong></li>
+<li>Name it <strong>"Laptop Shop POS"</strong>, select <strong>"Full access"</strong></li>
+<li>Copy the API key (starts with <code>re_</code>) and paste below</li>
+<li><strong>Free tier:</strong> 3,000 emails/month (100/day) - በነጻ!</li>
 </ol>
 </div>
 
-<div class="form-row">
-<div class="form-group"><label>SMTP Host</label><input type="text" id="smtpHost" placeholder="smtp.gmail.com"></div>
-<div class="form-group"><label>SMTP Port</label><input type="number" id="smtpPort" placeholder="587"></div>
+<div class="form-group">
+<label>🔑 Resend API Key</label>
+<input type="password" id="resendApiKey" placeholder="re_xxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+<small style="color:#666;font-size:0.85em">Starts with "re_" - only shown once when created</small>
 </div>
+
 <div class="form-row">
-<div class="form-group"><label>SMTP Username (Email)</label><input type="email" id="smtpUser" placeholder="your-email@gmail.com"></div>
-<div class="form-group"><label>SMTP Password (App Password)</label><input type="password" id="smtpPass" placeholder="App password (16 chars)"></div>
-</div>
-<div class="form-row">
-<div class="form-group"><label>From Email</label><input type="email" id="fromEmail" placeholder="your-email@gmail.com"></div>
+<div class="form-group"><label>From Email</label><input type="email" id="fromEmail" placeholder="onboarding@resend.dev"></div>
 <div class="form-group"><label>From Name</label><input type="text" id="fromName" placeholder="Laptop Shop POS"></div>
 </div>
-<div class="form-group"><label>Admin Email (for alerts)</label><input type="email" id="adminEmail" placeholder="admin@yourshop.com"></div>
+
+<div class="form-group"><label>Admin Email (for alerts & reports)</label><input type="email" id="adminEmail" placeholder="admin@yourshop.com"></div>
 
 <h3 style="margin:20px 0 10px;color:#333">🔔 Email Features:</h3>
 <div class="setting-row">
@@ -1066,15 +1067,12 @@ function renderActivityLogs() {
     }).join('');
 }
 
-// 🆕 NEW: Email Settings Functions
+// 🆕 NEW: Email Settings Functions (Resend)
 async function loadEmailSettings() {
     try {
         const settings = await (await fetch(API + '/email-settings', { headers: getAuthHeaders() })).json();
-        document.getElementById('smtpHost').value = settings.smtpHost || 'smtp.gmail.com';
-        document.getElementById('smtpPort').value = settings.smtpPort || 587;
-        document.getElementById('smtpUser').value = settings.smtpUser || '';
-        document.getElementById('smtpPass').value = settings.smtpPass || '';
-        document.getElementById('fromEmail').value = settings.fromEmail || '';
+        document.getElementById('resendApiKey').value = settings.resendApiKey || '';
+        document.getElementById('fromEmail').value = settings.fromEmail || 'onboarding@resend.dev';
         document.getElementById('fromName').value = settings.fromName || 'Laptop Shop POS';
         document.getElementById('adminEmail').value = settings.adminEmail || '';
         document.getElementById('emailEnabled').checked = settings.enabled || false;
@@ -1095,10 +1093,7 @@ async function loadEmailSettings() {
 async function saveEmailSettings() {
     const msg = document.getElementById('emailSettingsMsg');
     const settings = {
-        smtpHost: document.getElementById('smtpHost').value,
-        smtpPort: parseInt(document.getElementById('smtpPort').value),
-        smtpUser: document.getElementById('smtpUser').value,
-        smtpPass: document.getElementById('smtpPass').value,
+        resendApiKey: document.getElementById('resendApiKey').value,
         fromEmail: document.getElementById('fromEmail').value,
         fromName: document.getElementById('fromName').value,
         adminEmail: document.getElementById('adminEmail').value,
@@ -1133,10 +1128,10 @@ async function saveEmailSettings() {
 
 async function testEmail() {
     const msg = document.getElementById('emailSettingsMsg');
-    const to = document.getElementById('adminEmail').value || document.getElementById('smtpUser').value;
+    const to = document.getElementById('adminEmail').value;
     
     if (!to) {
-        msg.textContent = '❌ Please enter Admin Email or SMTP Username first!';
+        msg.textContent = '❌ Please enter Admin Email first!';
         msg.style.background = '#fde8e8';
         msg.style.color = '#e74c3c';
         msg.style.display = 'block';
