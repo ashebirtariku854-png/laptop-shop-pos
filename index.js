@@ -76,7 +76,7 @@ const paymentSchema = new mongoose.Schema({
 const Payment = mongoose.model('Payment', paymentSchema);
 
 const notificationSchema = new mongoose.Schema({
-  type: { type: String, enum: ['sale', 'low_stock', 'warranty_expiry', 'info', 'payment'], required: true },
+  type: { type: String, enum: ['sale', 'low_stock', 'warranty_expiry', 'info', 'payment', 'expense'], required: true },
   title: String, message: String, icon: { type: String, default: '🔔' },
   read: { type: Boolean, default: false },
   relatedId: mongoose.Schema.Types.ObjectId,
@@ -133,6 +133,22 @@ const emailLogSchema = new mongoose.Schema({
 });
 const EmailLog = mongoose.model('EmailLog', emailLogSchema);
 
+// 💰 NEW: Expense Schema
+const expenseSchema = new mongoose.Schema({
+  date: { type: Date, default: Date.now },
+  category: { 
+    type: String, 
+    enum: ['rent', 'utilities', 'salaries', 'transport', 'supplies', 'maintenance', 'marketing', 'other'],
+    required: true 
+  },
+  amount: { type: Number, required: true },
+  description: String,
+  receipt: String,
+  createdBy: mongoose.Schema.Types.ObjectId,
+  createdAt: { type: Date, default: Date.now }
+});
+const Expense = mongoose.model('Expense', expenseSchema);
+
 // ==================== HELPERS ====================
 
 async function createNotification(type, title, message, icon, relatedId = null) {
@@ -162,7 +178,6 @@ async function checkWarrantyExpiry() {
       await createNotification('warranty_expiry', '⏰ Warranty Expiring Soon',
         `${w.customerName} - ${w.laptopModel} warranty expires on ${new Date(w.expiresAt).toLocaleDateString()}`, '⏰', w._id);
       
-      // 📧 NEW: Send email alert via Resend
       await sendWarrantyExpiryEmail(w);
     }
   } catch (err) { console.error('❌ Warranty check error:', err.message); }
@@ -227,13 +242,11 @@ async function createInitialAdmin() {
       console.log('🔐 Initial admin user created (username: admin, password: admin123)');
     }
     
-    // 📧 NEW: Create default email settings
     const emailSettingsExist = await EmailSettings.findOne();
     if (!emailSettingsExist) {
       await new EmailSettings({}).save();
       console.log('📧 Default email settings created');
     } else if (emailSettingsExist.resendApiKey) {
-      // Initialize Resend if API key exists
       initResend(emailSettingsExist.resendApiKey);
     }
   } catch (err) { console.error('❌ Admin creation error:', err.message); }
@@ -244,14 +257,12 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 // ==================== 📧 EMAIL FUNCTIONS (Resend) ====================
 
-// 📧 NEW: Log email
 async function logEmail(to, subject, type, status, error = '') {
   try {
     await new EmailLog({ to, subject, type, status, error }).save();
   } catch (err) { console.error('❌ Email log error:', err.message); }
 }
 
-// 📧 NEW: Send Invoice Email via Resend
 async function sendInvoiceEmail(sale, customer) {
   try {
     const settings = await EmailSettings.findOne();
@@ -313,7 +324,6 @@ async function sendInvoiceEmail(sale, customer) {
   }
 }
 
-// 📧 NEW: Send Warranty Expiry Email via Resend
 async function sendWarrantyExpiryEmail(warranty) {
   try {
     const settings = await EmailSettings.findOne();
@@ -351,7 +361,6 @@ async function sendWarrantyExpiryEmail(warranty) {
   } catch (err) { console.error('❌ Warranty email error:', err.message); }
 }
 
-// 📧 NEW: Send Daily Report Email via Resend
 async function sendDailyReport() {
   try {
     const settings = await EmailSettings.findOne();
@@ -361,50 +370,37 @@ async function sendDailyReport() {
     yesterday.setDate(yesterday.getDate() - 1);
     const today = new Date();
     
-    const dailySales = await Sale.find({
-      date: { $gte: yesterday, $lt: today }
-    });
-    
+    const dailySales = await Sale.find({ date: { $gte: yesterday, $lt: today } });
     if (dailySales.length === 0) return;
     
     const totalRevenue = dailySales.reduce((s, x) => s + x.total, 0);
+    const totalExpenses = await Expense.find({ date: { $gte: yesterday, $lt: today } }).then(exps => exps.reduce((s, x) => s + x.amount, 0));
     
     const { data, error } = await resend.emails.send({
       from: `${settings.fromName} <${settings.fromEmail}>`,
       to: [settings.adminEmail],
-      subject: `📊 Daily Sales Report - ${yesterday.toLocaleDateString()}`,
+      subject: `📊 Daily Report - ${yesterday.toLocaleDateString()}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 20px; border-radius: 10px 10px 0 0; text-align: center;">
-            <h1>📊 Daily Sales Report</h1>
+            <h1>📊 Daily Report</h1>
             <p>${yesterday.toLocaleDateString()}</p>
           </div>
           <div style="padding: 20px; background: #f9f9f9;">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 20px 0;">
               <div style="background: #667eea; color: white; padding: 15px; border-radius: 8px; text-align: center;">
-                <div style="font-size: 0.9em;">Total Sales</div>
-                <div style="font-size: 1.5em; font-weight: bold;">${dailySales.length}</div>
-              </div>
-              <div style="background: #27ae60; color: white; padding: 15px; border-radius: 8px; text-align: center;">
-                <div style="font-size: 0.9em;">Revenue</div>
+                <div style="font-size: 0.9em;">Sales</div>
                 <div style="font-size: 1.5em; font-weight: bold;">${totalRevenue.toLocaleString()} ETB</div>
               </div>
+              <div style="background: #e74c3c; color: white; padding: 15px; border-radius: 8px; text-align: center;">
+                <div style="font-size: 0.9em;">Expenses</div>
+                <div style="font-size: 1.5em; font-weight: bold;">${totalExpenses.toLocaleString()} ETB</div>
+              </div>
+              <div style="background: #27ae60; color: white; padding: 15px; border-radius: 8px; text-align: center; grid-column: span 2;">
+                <div style="font-size: 0.9em;">Net Profit</div>
+                <div style="font-size: 1.5em; font-weight: bold;">${(totalRevenue - totalExpenses).toLocaleString()} ETB</div>
+              </div>
             </div>
-            <h3>Recent Sales:</h3>
-            <table style="width: 100%; border-collapse: collapse;">
-              <tr style="background: #f0f0f0;">
-                <th style="padding: 8px; text-align: left;">Invoice</th>
-                <th style="padding: 8px;">Customer</th>
-                <th style="padding: 8px;">Total</th>
-              </tr>
-              ${dailySales.slice(0, 10).map(s => `
-                <tr>
-                  <td style="padding: 8px; border-bottom: 1px solid #ddd;">${s.invoiceNo}</td>
-                  <td style="padding: 8px; border-bottom: 1px solid #ddd;">${s.customerName}</td>
-                  <td style="padding: 8px; border-bottom: 1px solid #ddd;">${s.total.toLocaleString()} ETB</td>
-                </tr>
-              `).join('')}
-            </table>
           </div>
         </div>
       `
@@ -419,7 +415,6 @@ async function sendDailyReport() {
   } catch (err) { console.error('❌ Daily report email error:', err.message); }
 }
 
-// 📧 NEW: Send Welcome Email via Resend
 async function sendWelcomeEmail(customer) {
   try {
     const settings = await EmailSettings.findOne();
@@ -459,7 +454,6 @@ async function sendWelcomeEmail(customer) {
   } catch (err) { console.error('❌ Welcome email error:', err.message); }
 }
 
-// 📧 NEW: Send Test Email via Resend
 async function sendTestEmail(to) {
   try {
     const settings = await EmailSettings.findOne();
@@ -497,7 +491,6 @@ async function sendTestEmail(to) {
   }
 }
 
-// 📧 NEW: Schedule daily report (every day at 8 AM)
 function scheduleDailyReport() {
   const now = new Date();
   const tomorrow = new Date(now);
@@ -636,7 +629,6 @@ app.get('/api/activity-logs', authenticate, async (req, res) => {
 
 // ==================== 📧 EMAIL SETTINGS ENDPOINTS (Resend) ====================
 
-// 📧 NEW: Get email settings
 app.get('/api/email-settings', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const settings = await EmailSettings.findOne();
@@ -645,7 +637,6 @@ app.get('/api/email-settings', authenticate, requireRole('admin'), async (req, r
       await newSettings.save();
       return res.json(newSettings);
     }
-    // Don't expose full API key in response (mask it)
     const safeSettings = settings.toObject();
     if (safeSettings.resendApiKey && safeSettings.resendApiKey.length > 10) {
       safeSettings.resendApiKey = safeSettings.resendApiKey.substring(0, 6) + '...' + safeSettings.resendApiKey.substring(safeSettings.resendApiKey.length - 4);
@@ -654,14 +645,12 @@ app.get('/api/email-settings', authenticate, requireRole('admin'), async (req, r
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 📧 NEW: Update email settings
 app.put('/api/email-settings', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const { resendApiKey, fromEmail, fromName, enabled, sendInvoice, sendWarrantyAlert, sendDailyReport, sendWelcomeEmail, adminEmail } = req.body;
     
     const settings = await EmailSettings.findOne();
     if (settings) {
-      // Only update API key if a new one is provided (not masked)
       if (resendApiKey && resendApiKey.startsWith('re_') && resendApiKey.length > 20) {
         settings.resendApiKey = resendApiKey;
         initResend(resendApiKey);
@@ -683,7 +672,6 @@ app.put('/api/email-settings', authenticate, requireRole('admin'), async (req, r
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 📧 NEW: Test email
 app.post('/api/email/test', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const { to } = req.body;
@@ -698,7 +686,6 @@ app.post('/api/email/test', authenticate, requireRole('admin'), async (req, res)
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// 📧 NEW: Get email logs
 app.get('/api/email-logs', authenticate, requireRole('admin'), async (req, res) => {
   try {
     const logs = await EmailLog.find().sort({ sentAt: -1 }).limit(50);
@@ -782,10 +769,7 @@ app.post('/api/customers', async (req, res) => {
   try {
     const customer = new Customer(req.body);
     await customer.save();
-    
-    // 📧 NEW: Send welcome email via Resend
     await sendWelcomeEmail(customer);
-    
     res.json(customer);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -837,7 +821,6 @@ app.post('/api/sales', authenticate, async (req, res) => {
     await checkLowStock(laptop);
     await logActivity(req.user.id, req.user.username, 'SALE_COMPLETED', `Invoice: ${invoiceNo}, Total: ${sale.total} ETB`, req.ip);
     
-    // 📧 NEW: Send invoice email via Resend
     await sendInvoiceEmail(sale, customer);
     
     res.json({ sale, invoice: invoiceNo, warranty: warranty.serial });
@@ -928,6 +911,198 @@ app.put('/api/notifications/mark-all-read', authenticate, async (req, res) => {
 app.delete('/api/notifications/read', authenticate, async (req, res) => {
   try { await Notification.deleteMany({ read: true }); res.json({ message: 'Deleted' }); }
   catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ==================== 💰 EXPENSE TRACKING ENDPOINTS ====================
+
+// 💰 Get all expenses (with optional filters)
+app.get('/api/expenses', authenticate, async (req, res) => {
+  try {
+    const { category, startDate, endDate, month } = req.query;
+    const filter = {};
+    
+    if (category) filter.category = category;
+    if (startDate && endDate) {
+      filter.date = { $gte: new Date(startDate), $lte: new Date(endDate) };
+    } else if (month) {
+      const [year, m] = month.split('-');
+      const start = new Date(year, m - 1, 1);
+      const end = new Date(year, m, 0, 23, 59, 59);
+      filter.date = { $gte: start, $lte: end };
+    }
+    
+    const expenses = await Expense.find(filter).sort({ date: -1 });
+    res.json(expenses);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 💰 Add expense
+app.post('/api/expenses', authenticate, requireRole('admin', 'manager'), upload.single('receipt'), async (req, res) => {
+  try {
+    const { category, amount, description, date } = req.body;
+    
+    if (!category || !amount) return res.status(400).json({ error: 'Category and amount required' });
+    
+    let receiptUrl = '';
+    if (req.file) {
+      const result = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: 'laptop-shop/receipts' },
+          (error, result) => error ? reject(error) : resolve(result)
+        );
+        stream.end(req.file.buffer);
+      });
+      receiptUrl = result.secure_url;
+    }
+    
+    const expense = new Expense({
+      date: date ? new Date(date) : new Date(),
+      category,
+      amount: Number(amount),
+      description,
+      receipt: receiptUrl,
+      createdBy: req.user.id
+    });
+    await expense.save();
+    
+    await logActivity(req.user.id, req.user.username, 'EXPENSE_ADDED', `${category}: ${amount} ETB - ${description}`, req.ip);
+    
+    // 🔔 Auto alert for high expenses (> 50,000 ETB)
+    if (Number(amount) > 50000) {
+      await createNotification('expense', '💰 High Expense Alert',
+        `Large expense recorded: ${category} - ${Number(amount).toLocaleString()} ETB`, '💰', expense._id);
+    }
+    
+    res.json(expense);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 💰 Edit expense
+app.put('/api/expenses/:id', authenticate, requireRole('admin', 'manager'), upload.single('receipt'), async (req, res) => {
+  try {
+    const { category, amount, description, date } = req.body;
+    const updateData = { category, amount: Number(amount), description };
+    if (date) updateData.date = new Date(date);
+    
+    if (req.file) {
+      const result = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: 'laptop-shop/receipts' },
+          (error, result) => error ? reject(error) : resolve(result)
+        );
+        stream.end(req.file.buffer);
+      });
+      updateData.receipt = result.secure_url;
+    }
+    
+    const expense = await Expense.findByIdAndUpdate(req.params.id, updateData, { new: true });
+    await logActivity(req.user.id, req.user.username, 'EXPENSE_UPDATED', `${category}: ${amount} ETB`, req.ip);
+    res.json(expense);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 💰 Delete expense
+app.delete('/api/expenses/:id', authenticate, requireRole('admin'), async (req, res) => {
+  try {
+    await Expense.findByIdAndDelete(req.params.id);
+    await logActivity(req.user.id, req.user.username, 'EXPENSE_DELETED', 'Expense removed', req.ip);
+    res.json({ message: 'Expense deleted' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 💰 Expense Summary (Monthly)
+app.get('/api/expenses/summary', authenticate, async (req, res) => {
+  try {
+    const { month } = req.query;
+    const now = new Date();
+    let start, end;
+    
+    if (month) {
+      const [year, m] = month.split('-');
+      start = new Date(year, m - 1, 1);
+      end = new Date(year, m, 0, 23, 59, 59);
+    } else {
+      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    }
+    
+    // Get expenses for the period
+    const expenses = await Expense.find({ date: { $gte: start, $lte: end } });
+    const totalExpenses = expenses.reduce((s, x) => s + x.amount, 0);
+    
+    // Get sales for the period
+    const sales = await Sale.find({ date: { $gte: start, $lte: end } });
+    const totalRevenue = sales.reduce((s, x) => s + x.total, 0);
+    const totalCost = sales.reduce((s, x) => {
+      const lp = laptops?.find(l => l._id?.toString() === x.laptopId?.toString());
+      return s + (lp?.costPrice || 0) * x.quantity;
+    }, 0);
+    
+    // Group expenses by category
+    const byCategory = {};
+    expenses.forEach(e => {
+      byCategory[e.category] = (byCategory[e.category] || 0) + e.amount;
+    });
+    
+    const netProfit = totalRevenue - totalCost - totalExpenses;
+    const profitMargin = totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0;
+    
+    res.json({
+      period: { start, end },
+      totalRevenue,
+      totalCost,
+      totalExpenses,
+      netProfit,
+      profitMargin: Number(profitMargin),
+      byCategory,
+      expenseCount: expenses.length,
+      saleCount: sales.length
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// 💰 Full Expense Report
+app.get('/api/expenses/report', authenticate, async (req, res) => {
+  try {
+    const { period } = req.query; // daily, weekly, monthly, yearly, all
+    const now = new Date();
+    let start;
+    
+    switch (period) {
+      case 'daily': start = new Date(now.setDate(now.getDate() - 1)); break;
+      case 'weekly': start = new Date(now.setDate(now.getDate() - 7)); break;
+      case 'monthly': start = new Date(now.setDate(now.getDate() - 30)); break;
+      case 'yearly': start = new Date(now.setFullYear(now.getFullYear() - 1)); break;
+      default: start = new Date(0); // all time
+    }
+    
+    const expenses = await Expense.find({ date: { $gte: start } }).sort({ date: -1 });
+    const totalExpenses = expenses.reduce((s, x) => s + x.amount, 0);
+    
+    // Group by category
+    const byCategory = {};
+    expenses.forEach(e => {
+      if (!byCategory[e.category]) byCategory[e.category] = { count: 0, total: 0 };
+      byCategory[e.category].count++;
+      byCategory[e.category].total += e.amount;
+    });
+    
+    // Group by month for chart
+    const byMonth = {};
+    expenses.forEach(e => {
+      const monthKey = new Date(e.date).toLocaleString('default', { month: 'short', year: 'numeric' });
+      byMonth[monthKey] = (byMonth[monthKey] || 0) + e.amount;
+    });
+    
+    res.json({
+      period,
+      totalExpenses,
+      expenseCount: expenses.length,
+      byCategory,
+      byMonth,
+      expenses
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ==================== HOME ROUTE ====================
