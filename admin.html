@@ -47,6 +47,8 @@ body{background:#f5f7fa;min-height:100vh}
 .stat-card h3{color:#666;font-size:0.9em;margin-bottom:8px}
 .stat-card .value{font-size:2em;font-weight:bold;color:#667eea}
 .stat-card.alert .value{color:#e74c3c}
+.stat-card.expense .value{color:#e74c3c}
+.stat-card.profit .value{color:#27ae60}
 .panel{background:white;padding:25px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08);margin-bottom:20px}
 .panel h2{margin-bottom:20px;color:#333}
 .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin-bottom:15px}
@@ -141,7 +143,6 @@ tr:hover{background:#f8f9fa}
 .period-label{font-size:0.85em;color:#666;margin-bottom:5px}
 .period-value{font-size:1.5em;font-weight:bold;color:#333}
 
-/* 🆕 NEW: Email Settings Styles (Resend) */
 .email-status{display:inline-block;padding:5px 15px;border-radius:20px;font-weight:600;font-size:0.9em;margin-bottom:15px}
 .email-enabled{background:#d4edda;color:#155724}
 .email-disabled{background:#f8d7da;color:#721c24}
@@ -162,7 +163,23 @@ input:checked + .slider:before{transform:translateX(30px)}
 .resend-help h4{color:#0c5460;margin-bottom:10px}
 .resend-help ol{margin-left:20px;color:#555;font-size:0.9em}
 .resend-help li{margin:5px 0}
-.api-key-masked{font-family:monospace;background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:0.9em}
+
+/* 🆕 NEW: Expense Tracking Styles */
+.expense-category{display:inline-block;padding:3px 10px;border-radius:12px;font-size:0.8em;font-weight:600}
+.cat-rent{background:#e8f4fd;color:#0c5460}
+.cat-utilities{background:#fff3cd;color:#856404}
+.cat-salaries{background:#d4edda;color:#155724}
+.cat-transport{background:#f8d7da;color:#721c24}
+.cat-supplies{background:#e2e3e5;color:#383d41}
+.cat-maintenance{background:#f5c6cb;color:#721c24}
+.cat-marketing{background:#d1ecf1;color:#0c5460}
+.cat-other{background:#e2e3e5;color:#383d41}
+.expense-summary-card{background:linear-gradient(135deg,#e74c3c,#c0392b);color:white;padding:20px;border-radius:12px}
+.expense-summary-card h3{font-size:0.85em;opacity:0.9;margin-bottom:8px}
+.expense-summary-card .value{font-size:1.8em;font-weight:bold}
+.expense-summary-card.green{background:linear-gradient(135deg,#27ae60,#2ecc71)}
+.expense-summary-card.blue{background:linear-gradient(135deg,#3498db,#2980b9)}
+.expense-summary-card.purple{background:linear-gradient(135deg,#9b59b6,#8e44ad)}
 </style>
 </head>
 <body>
@@ -198,6 +215,7 @@ input:checked + .slider:before{transform:translateX(30px)}
 <div class="tab" onclick="showTab('sales')" data-role="admin,manager,cashier">💰 Sales</div>
 <div class="tab" onclick="showTab('customers')" data-role="admin,manager,cashier">👥 Customers</div>
 <div class="tab" onclick="showTab('warranty')" data-role="admin,manager,cashier">🛡️ Warranty</div>
+<div class="tab" onclick="showTab('expenses')" data-role="admin,manager">💸 Expenses</div>
 <div class="tab" onclick="showTab('reports')" data-role="admin,manager">📈 Reports</div>
 <div class="tab" onclick="showTab('analytics')" data-role="admin,manager">📊 Analytics</div>
 <div class="tab" onclick="showTab('alerts')" data-role="admin,manager,cashier">⚠️ Alerts</div>
@@ -214,6 +232,8 @@ input:checked + .slider:before{transform:translateX(30px)}
 <div class="stat-card"><h3>Total Laptops</h3><div class="value" id="statLaptops">0</div></div>
 <div class="stat-card"><h3>Total Sales</h3><div class="value" id="statSales">0</div></div>
 <div class="stat-card"><h3>Revenue (ETB)</h3><div class="value" id="statRevenue">0</div></div>
+<div class="stat-card expense"><h3>Expenses (ETB)</h3><div class="value" id="statExpenses">0</div></div>
+<div class="stat-card profit"><h3>Net Profit (ETB)</h3><div class="value" id="statProfit">0</div></div>
 <div class="stat-card alert"><h3>Low Stock</h3><div class="value" id="statLowStock">0</div></div>
 <div class="stat-card alert"><h3>Expiring Warranty</h3><div class="value" id="statWarranty">0</div></div>
 </div>
@@ -270,6 +290,85 @@ input:checked + .slider:before{transform:translateX(30px)}
 <div class="panel"><h2>🛡️ Warranty Tracking (Auto-Expiry Alerts)</h2><table><thead><tr><th>Customer</th><th>Laptop</th><th>Serial</th><th>Expires</th><th>Status</th></tr></thead><tbody id="warrantyTable"></tbody></table></div>
 </div>
 
+<!-- 🆕 NEW: Expense Tracking Tab -->
+<div id="expenses" class="tab-content hidden">
+<div class="panel">
+<h2>💰 Expense Summary (This Month)</h2>
+<div class="report-grid" id="expenseSummary"></div>
+</div>
+
+<div class="panel">
+<h2>➕ Add New Expense</h2>
+<div class="form-row">
+<div class="form-group">
+<label>📅 Date</label>
+<input type="date" id="expDate">
+</div>
+<div class="form-group">
+<label>📂 Category</label>
+<select id="expCategory">
+<option value="rent">🏠 Rent (ኪራይ)</option>
+<option value="utilities">⚡ Utilities (ውሃ/ኤሌክትሪክ)</option>
+<option value="salaries">👥 Salaries (ደመወዝ)</option>
+<option value="transport">🚚 Transport (ትራንስፖርት)</option>
+<option value="supplies">📦 Supplies (ቁሳቁስ)</option>
+<option value="maintenance">🔧 Maintenance (ጥገና)</option>
+<option value="marketing">📢 Marketing (ማስታወቂያ)</option>
+<option value="other">📋 Other (ሌሎች)</option>
+</select>
+</div>
+<div class="form-group">
+<label>💰 Amount (ETB)</label>
+<input type="number" id="expAmount" placeholder="15000">
+</div>
+</div>
+<div class="form-group">
+<label>📝 Description</label>
+<input type="text" id="expDescription" placeholder="Monthly shop rent">
+</div>
+<div class="form-group">
+<label>📎 Receipt Image (optional)</label>
+<input type="file" id="expReceipt" accept="image/*">
+</div>
+<button class="btn btn-primary" onclick="addExpense()">💾 Add Expense</button>
+<div id="expenseMsg" style="margin-top:15px;padding:10px;border-radius:8px;display:none"></div>
+</div>
+
+<div class="panel">
+<h2>📋 All Expenses</h2>
+<div class="report-actions">
+<select id="expenseFilter" onchange="loadExpenses()">
+<option value="all">All Categories</option>
+<option value="rent">🏠 Rent</option>
+<option value="utilities">⚡ Utilities</option>
+<option value="salaries">👥 Salaries</option>
+<option value="transport">🚚 Transport</option>
+<option value="supplies">📦 Supplies</option>
+<option value="maintenance">🔧 Maintenance</option>
+<option value="marketing">📢 Marketing</option>
+<option value="other">📋 Other</option>
+</select>
+<select id="expenseMonth" onchange="loadExpenses()">
+<option value="">All Time</option>
+<option value="current">This Month</option>
+<option value="last">Last Month</option>
+</select>
+</div>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Category</th>
+<th>Amount</th>
+<th>Description</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="expensesTable"></tbody>
+</table>
+</div>
+</div>
+
 <div id="reports" class="tab-content hidden">
 <div class="panel">
 <h2>📈 Advanced Reports</h2>
@@ -285,6 +384,7 @@ input:checked + .slider:before{transform:translateX(30px)}
 <div class="report-grid" id="reportStats"></div>
 <div class="chart-container"><canvas id="revenueChart"></canvas></div>
 <div class="chart-container"><canvas id="bestSellerChart"></canvas></div>
+<div class="chart-container"><canvas id="expenseChart"></canvas></div>
 <div id="profitTable"></div>
 </div>
 </div>
@@ -373,7 +473,6 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 </div>
 
-<!-- 🆕 NEW: Email Settings Tab (Resend) -->
 <div id="email-settings" class="tab-content hidden">
 <div class="panel">
 <h2>📧 Email Settings (Resend)</h2>
@@ -464,7 +563,6 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 </div>
 
-<!-- 🆕 NEW: Email Logs Tab -->
 <div id="email-logs" class="tab-content hidden">
 <div class="panel">
 <h2>📬 Email Logs</h2>
@@ -489,6 +587,33 @@ input:checked + .slider:before{transform:translateX(30px)}
 <div class="modal-actions">
 <button class="btn btn-primary" onclick="saveEdit()">💾 Save Changes</button>
 <button class="btn btn-danger" onclick="closeEdit()">✕ Cancel</button>
+</div>
+</div>
+</div>
+
+<!-- Edit Expense Modal -->
+<div class="modal-overlay" id="editExpenseModal">
+<div class="modal">
+<h2>✏️ Edit Expense</h2>
+<input type="hidden" id="editExpenseId">
+<div class="form-group"><label>Date</label><input type="date" id="editExpDate"></div>
+<div class="form-group"><label>Category</label>
+<select id="editExpCategory">
+<option value="rent">🏠 Rent</option>
+<option value="utilities">⚡ Utilities</option>
+<option value="salaries">👥 Salaries</option>
+<option value="transport">🚚 Transport</option>
+<option value="supplies">📦 Supplies</option>
+<option value="maintenance">🔧 Maintenance</option>
+<option value="marketing">📢 Marketing</option>
+<option value="other">📋 Other</option>
+</select>
+</div>
+<div class="form-group"><label>Amount (ETB)</label><input type="number" id="editExpAmount"></div>
+<div class="form-group"><label>Description</label><input type="text" id="editExpDescription"></div>
+<div class="modal-actions">
+<button class="btn btn-primary" onclick="saveEditExpense()">💾 Save</button>
+<button class="btn btn-danger" onclick="closeEditExpense()">✕ Cancel</button>
 </div>
 </div>
 </div>
@@ -526,8 +651,8 @@ input:checked + .slider:before{transform:translateX(30px)}
 
 <script>
 const API='/api';
-let laptops=[],sales=[],customers=[],warranties=[],notifications=[],users=[],activityLogs=[],emailLogs=[];
-let revenueChart=null,bestSellerChart=null,salesTrendChart=null;
+let laptops=[],sales=[],customers=[],warranties=[],notifications=[],users=[],activityLogs=[],emailLogs=[],expenses=[];
+let revenueChart=null,bestSellerChart=null,salesTrendChart=null,expenseChart=null;
 
 function getAuthHeaders() {
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
@@ -573,6 +698,7 @@ function showTab(name) {
     if (name === 'activity') loadActivityLogs();
     if (name === 'email-settings') loadEmailSettings();
     if (name === 'email-logs') loadEmailLogs();
+    if (name === 'expenses') { loadExpenses(); loadExpenseSummary(); }
 }
 
 function toggleNotifications() {
@@ -640,6 +766,7 @@ async function loadAll() {
         sales = await (await fetch(API + '/sales', { headers })).json();
         customers = await (await fetch(API + '/customers', { headers })).json();
         warranties = await (await fetch(API + '/warranties', { headers })).json();
+        expenses = await (await fetch(API + '/expenses', { headers })).json();
         renderAll();
         loadNotifications();
     } catch (e) { console.error(e); }
@@ -652,6 +779,15 @@ function renderStats() {
     document.getElementById('statSales').textContent = sales.length;
     const revenue = sales.reduce((s, x) => s + x.total, 0);
     document.getElementById('statRevenue').textContent = revenue.toLocaleString();
+    
+    // 🆕 NEW: Expense stats
+    const totalExpenses = expenses.reduce((s, x) => s + x.amount, 0);
+    document.getElementById('statExpenses').textContent = totalExpenses.toLocaleString();
+    
+    const totalCost = sales.reduce((s, x) => { const lp = laptops.find(l => l._id === x.laptopId); return s + (lp?.costPrice || 0) * x.quantity; }, 0);
+    const netProfit = revenue - totalCost - totalExpenses;
+    document.getElementById('statProfit').textContent = netProfit.toLocaleString();
+    
     const lowStock = laptops.filter(l => l.quantity < 5);
     document.getElementById('statLowStock').textContent = lowStock.length;
     const expiring = warranties.filter(w => { const d = new Date(w.expiresAt); const now = new Date(); const diff = d - now; return diff > 0 && diff < 30 * 24 * 3600 * 1000; });
@@ -664,6 +800,12 @@ function renderAlerts() {
     warranties.forEach(w => { const d = new Date(w.expiresAt); const now = new Date(); const diff = d - now;
         if (diff < 0) alerts.push({ type: 'danger', msg: `❌ EXPIRED: Warranty for ${w.customerName} - ${w.laptopModel}` });
         else if (diff < 30 * 24 * 3600 * 1000) alerts.push({ type: 'warning', msg: `⏰ EXPIRING SOON: ${w.customerName} - ${w.laptopModel} (Expires: ${d.toLocaleDateString()})` }); });
+    
+    // 🆕 NEW: High expense alerts
+    expenses.filter(e => e.amount > 50000).forEach(e => {
+        alerts.push({ type: 'warning', msg: `💰 HIGH EXPENSE: ${e.category} - ${e.amount.toLocaleString()} ETB (${e.description || 'No description'})` });
+    });
+    
     const html = alerts.length ? alerts.map(a => `<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('') : '<div class="alert-box alert-info">✅ No alerts. All systems normal!</div>';
     document.getElementById('allAlerts').innerHTML = html;
     document.getElementById('recentAlerts').innerHTML = alerts.slice(0, 3).map(a => `<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('') || '<div class="alert-box alert-info">✅ All good!</div>';
@@ -696,6 +838,149 @@ function renderWarranties() {
         return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`; }).join('');
 }
 
+// 🆕 NEW: Expense Tracking Functions
+async function loadExpenses() {
+    try {
+        const filter = document.getElementById('expenseFilter').value;
+        const month = document.getElementById('expenseMonth').value;
+        let url = API + '/expenses?';
+        if (filter !== 'all') url += 'category=' + filter + '&';
+        if (month === 'current') {
+            const now = new Date();
+            url += 'month=' + now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        } else if (month === 'last') {
+            const last = new Date();
+            last.setMonth(last.getMonth() - 1);
+            url += 'month=' + last.getFullYear() + '-' + String(last.getMonth() + 1).padStart(2, '0');
+        }
+        expenses = await (await fetch(url, { headers: getAuthHeaders() })).json();
+        renderExpenses();
+    } catch (e) { console.error(e); }
+}
+
+async function loadExpenseSummary() {
+    try {
+        const now = new Date();
+        const month = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        const summary = await (await fetch(API + '/expenses/summary?month=' + month, { headers: getAuthHeaders() })).json();
+        
+        document.getElementById('expenseSummary').innerHTML = `
+            <div class="expense-summary-card"><h3>💰 Total Revenue</h3><div class="value">${summary.totalRevenue.toLocaleString()} ETB</div></div>
+            <div class="expense-summary-card" style="background:linear-gradient(135deg,#e74c3c,#c0392b)"><h3>💸 Total Expenses</h3><div class="value">${summary.totalExpenses.toLocaleString()} ETB</div></div>
+            <div class="expense-summary-card green"><h3>✅ Net Profit</h3><div class="value">${summary.netProfit.toLocaleString()} ETB</div></div>
+            <div class="expense-summary-card blue"><h3>📊 Profit Margin</h3><div class="value">${summary.profitMargin}%</div></div>
+        `;
+    } catch (e) { console.error(e); }
+}
+
+function renderExpenses() {
+    const categoryIcons = { rent: '🏠', utilities: '⚡', salaries: '👥', transport: '🚚', supplies: '📦', maintenance: '🔧', marketing: '📢', other: '📋' };
+    document.getElementById('expensesTable').innerHTML = expenses.length ? expenses.map(e => {
+        const date = new Date(e.date).toLocaleDateString();
+        return `<tr>
+            <td>${date}</td>
+            <td><span class="expense-category cat-${e.category}">${categoryIcons[e.category] || '📋'} ${e.category}</span></td>
+            <td style="color:#e74c3c;font-weight:bold">${e.amount.toLocaleString()} ETB</td>
+            <td>${e.description || '-'}</td>
+            <td>
+                <button class="btn btn-warning btn-sm" onclick="openEditExpense('${e._id}')">✏️</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteExpense('${e._id}')">🗑️</button>
+            </td>
+        </tr>`;
+    }).join('') : '<tr><td colspan="5" style="text-align:center;color:#999;padding:20px">No expenses recorded yet</td></tr>';
+}
+
+async function addExpense() {
+    const date = document.getElementById('expDate').value;
+    const category = document.getElementById('expCategory').value;
+    const amount = document.getElementById('expAmount').value;
+    const description = document.getElementById('expDescription').value;
+    const receipt = document.getElementById('expReceipt').files[0];
+    
+    if (!category || !amount) {
+        showExpenseMsg('❌ Category and amount required!', 'error');
+        return;
+    }
+    
+    const fd = new FormData();
+    if (date) fd.append('date', date);
+    fd.append('category', category);
+    fd.append('amount', amount);
+    if (description) fd.append('description', description);
+    if (receipt) fd.append('receipt', receipt);
+    
+    const res = await fetch(API + '/expenses', { method: 'POST', headers: getAuthHeaders(), body: fd });
+    if (res.ok) {
+        showExpenseMsg('✅ Expense added successfully!', 'success');
+        document.getElementById('expDate').value = '';
+        document.getElementById('expAmount').value = '';
+        document.getElementById('expDescription').value = '';
+        document.getElementById('expReceipt').value = '';
+        loadExpenses();
+        loadExpenseSummary();
+        loadAll();
+    } else {
+        const data = await res.json();
+        showExpenseMsg('❌ ' + (data.error || 'Failed'), 'error');
+    }
+}
+
+function showExpenseMsg(msg, type) {
+    const el = document.getElementById('expenseMsg');
+    el.textContent = msg;
+    el.style.background = type === 'success' ? '#e8fde8' : '#fde8e8';
+    el.style.color = type === 'success' ? '#27ae60' : '#e74c3c';
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+
+function openEditExpense(id) {
+    const expense = expenses.find(e => e._id === id);
+    if (!expense) return;
+    document.getElementById('editExpenseId').value = id;
+    document.getElementById('editExpDate').value = new Date(expense.date).toISOString().split('T')[0];
+    document.getElementById('editExpCategory').value = expense.category;
+    document.getElementById('editExpAmount').value = expense.amount;
+    document.getElementById('editExpDescription').value = expense.description || '';
+    document.getElementById('editExpenseModal').classList.add('show');
+}
+
+function closeEditExpense() { document.getElementById('editExpenseModal').classList.remove('show'); }
+
+async function saveEditExpense() {
+    const id = document.getElementById('editExpenseId').value;
+    const fd = new FormData();
+    fd.append('date', document.getElementById('editExpDate').value);
+    fd.append('category', document.getElementById('editExpCategory').value);
+    fd.append('amount', document.getElementById('editExpAmount').value);
+    fd.append('description', document.getElementById('editExpDescription').value);
+    
+    const res = await fetch(API + '/expenses/' + id, { method: 'PUT', headers: getAuthHeaders(), body: fd });
+    if (res.ok) {
+        alert('✅ Expense updated!');
+        closeEditExpense();
+        loadExpenses();
+        loadExpenseSummary();
+        loadAll();
+    } else {
+        const data = await res.json();
+        alert('❌ ' + (data.error || 'Failed'));
+    }
+}
+
+async function deleteExpense(id) {
+    if (!confirm('Delete this expense?')) return;
+    const res = await fetch(API + '/expenses/' + id, { method: 'DELETE', headers: getAuthHeaders() });
+    if (res.ok) {
+        loadExpenses();
+        loadExpenseSummary();
+        loadAll();
+    } else {
+        const data = await res.json();
+        alert('❌ ' + (data.error || 'Failed'));
+    }
+}
+
 function generateReport() {
     const period = document.getElementById('reportPeriod').value;
     const now = new Date(); const cutoff = new Date();
@@ -703,20 +988,22 @@ function generateReport() {
     if (period === 'weekly') cutoff.setDate(now.getDate() - 7);
     if (period === 'monthly') cutoff.setDate(now.getDate() - 30);
     const filtered = period === 'all' ? sales : sales.filter(s => new Date(s.date) >= cutoff);
+    const filteredExpenses = period === 'all' ? expenses : expenses.filter(e => new Date(e.date) >= cutoff);
 
     const totalRevenue = filtered.reduce((s, x) => s + x.total, 0);
     const totalUnits = filtered.reduce((s, x) => s + x.quantity, 0);
     const totalCost = filtered.reduce((s, x) => { const lp = laptops.find(l => l._id === x.laptopId); return s + (lp?.costPrice || 0) * x.quantity; }, 0);
-    const profit = totalRevenue - totalCost;
+    const totalExpenses = filteredExpenses.reduce((s, x) => s + x.amount, 0);
+    const profit = totalRevenue - totalCost - totalExpenses;
     const profitMargin = totalRevenue > 0 ? ((profit / totalRevenue) * 100).toFixed(1) : 0;
 
     document.getElementById('reportStats').innerHTML = `
         <div class="report-card"><h3>📊 Total Sales</h3><div class="value">${filtered.length}</div></div>
         <div class="report-card"><h3>💰 Revenue</h3><div class="value">${totalRevenue.toLocaleString()} ETB</div></div>
-        <div class="report-card green"><h3>💵 Profit</h3><div class="value">${profit.toLocaleString()} ETB</div></div>
+        <div class="report-card red"><h3>💸 Expenses</h3><div class="value">${totalExpenses.toLocaleString()} ETB</div></div>
+        <div class="report-card green"><h3>💵 Net Profit</h3><div class="value">${profit.toLocaleString()} ETB</div></div>
         <div class="report-card ${profit >= 0 ? 'green' : 'red'}"><h3>📈 Profit Margin</h3><div class="value">${profitMargin}%</div></div>
-        <div class="report-card orange"><h3>📦 Units Sold</h3><div class="value">${totalUnits}</div></div>
-        <div class="report-card"><h3>💸 Total Cost</h3><div class="value">${totalCost.toLocaleString()} ETB</div></div>`;
+        <div class="report-card orange"><h3>📦 Units Sold</h3><div class="value">${totalUnits}</div></div>`;
 
     const ctx1 = document.getElementById('revenueChart').getContext('2d');
     if (revenueChart) revenueChart.destroy();
@@ -729,17 +1016,21 @@ function generateReport() {
     if (bestSellerChart) bestSellerChart.destroy();
     bestSellerChart = new Chart(ctx2, { type: 'doughnut', data: { labels: sorted.map(x => x[0]), datasets: [{ data: sorted.map(x => x[1]), backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#27ae60', '#f39c12', '#e74c3c'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Best Sellers (Units Sold)' } } } });
 
-    document.getElementById('profitTable').innerHTML = `<div class="panel" style="margin-top:20px"><h2>💰 Profit Analysis by Product</h2>
-        <table><thead><tr><th>Laptop</th><th>Units Sold</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th></tr></thead>
-        <tbody>${sorted.length ? sorted.map(([name, qty]) => {
-            const items = filtered.filter(s => (s.laptopBrand + ' ' + s.laptopModel) === name);
-            const rev = items.reduce((s, x) => s + x.total, 0);
-            const lp = laptops.find(l => (l.brand + ' ' + l.model) === name);
-            const cost = (lp?.costPrice || 0) * qty;
-            const p = rev - cost;
-            const m = rev > 0 ? ((p / rev) * 100).toFixed(1) : 0;
-            return `<tr><td>${name}</td><td>${qty}</td><td>${rev.toLocaleString()}</td><td>${cost.toLocaleString()}</td><td class="${p >= 0 ? 'profit-positive' : 'profit-negative'}">${p.toLocaleString()} ETB</td><td>${m}%</td></tr>`;
-        }).join('') : '<tr><td colspan="6" style="text-align:center;color:#999">No sales data for this period</td></tr>'}</tbody></table></div>`;
+    // 🆕 NEW: Expense by category chart
+    const expByCategory = {};
+    filteredExpenses.forEach(e => { expByCategory[e.category] = (expByCategory[e.category] || 0) + e.amount; });
+    const ctx3 = document.getElementById('expenseChart').getContext('2d');
+    if (expenseChart) expenseChart.destroy();
+    expenseChart = new Chart(ctx3, { type: 'pie', data: { labels: Object.keys(expByCategory), datasets: [{ data: Object.values(expByCategory), backgroundColor: ['#e74c3c', '#f39c12', '#27ae60', '#3498db', '#9b59b6', '#1abc9c', '#e67e22', '#95a5a6'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Expenses by Category' } } } });
+
+    document.getElementById('profitTable').innerHTML = `<div class="panel" style="margin-top:20px"><h2>💰 Profit Analysis (with Expenses)</h2>
+        <table><thead><tr><th>Item</th><th>Amount</th></tr></thead>
+        <tbody>
+            <tr><td>💰 Total Revenue</td><td style="color:#27ae60;font-weight:bold">${totalRevenue.toLocaleString()} ETB</td></tr>
+            <tr><td>📦 Cost of Goods</td><td style="color:#e74c3c">-${totalCost.toLocaleString()} ETB</td></tr>
+            <tr><td>💸 Operating Expenses</td><td style="color:#e74c3c">-${totalExpenses.toLocaleString()} ETB</td></tr>
+            <tr style="background:#f0f0f0"><td><strong>✅ Net Profit</strong></td><td style="color:${profit >= 0 ? '#27ae60' : '#e74c3c'};font-weight:bold;font-size:1.1em">${profit.toLocaleString()} ETB</td></tr>
+        </tbody></table></div>`;
 }
 
 function generateAnalytics() {
@@ -1067,7 +1358,6 @@ function renderActivityLogs() {
     }).join('');
 }
 
-// 🆕 NEW: Email Settings Functions (Resend)
 async function loadEmailSettings() {
     try {
         const settings = await (await fetch(API + '/email-settings', { headers: getAuthHeaders() })).json();
@@ -1223,6 +1513,13 @@ async function logout() {
     localStorage.removeItem('user'); sessionStorage.removeItem('user');
     window.location.href = '/login.html';
 }
+
+// Set default date for expense form
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const dateInput = document.getElementById('expDate');
+    if (dateInput) dateInput.value = today;
+});
 
 checkAuth();
 loadAll();
