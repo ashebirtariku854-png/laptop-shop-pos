@@ -164,7 +164,6 @@ input:checked + .slider:before{transform:translateX(30px)}
 .resend-help ol{margin-left:20px;color:#555;font-size:0.9em}
 .resend-help li{margin:5px 0}
 
-/* 🆕 NEW: Expense Tracking Styles */
 .expense-category{display:inline-block;padding:3px 10px;border-radius:12px;font-size:0.8em;font-weight:600}
 .cat-rent{background:#e8f4fd;color:#0c5460}
 .cat-utilities{background:#fff3cd;color:#856404}
@@ -180,6 +179,27 @@ input:checked + .slider:before{transform:translateX(30px)}
 .expense-summary-card.green{background:linear-gradient(135deg,#27ae60,#2ecc71)}
 .expense-summary-card.blue{background:linear-gradient(135deg,#3498db,#2980b9)}
 .expense-summary-card.purple{background:linear-gradient(135deg,#9b59b6,#8e44ad)}
+
+/* 🆕 NEW: Receipt Printing Styles */
+.receipt-modal{max-width:400px}
+.receipt{background:white;color:black;padding:20px;font-family:'Courier New',monospace;font-size:13px;border:2px dashed #ccc;max-height:60vh;overflow-y:auto}
+.receipt-header{text-align:center;border-bottom:2px dashed #000;padding-bottom:10px;margin-bottom:10px}
+.receipt-header h2{font-size:18px;margin-bottom:5px}
+.receipt-header p{font-size:11px;margin:2px 0}
+.receipt-info{margin:10px 0}
+.receipt-info p{margin:3px 0;font-size:12px}
+.receipt-table{width:100%;border-collapse:collapse;margin:10px 0}
+.receipt-table th,.receipt-table td{padding:5px;text-align:left;font-size:12px;border-bottom:1px dashed #ccc}
+.receipt-total{border-top:2px dashed #000;padding-top:10px;margin-top:10px}
+.receipt-total p{margin:5px 0;font-size:13px}
+.receipt-total .grand-total{font-size:16px;font-weight:bold;text-align:center;margin-top:10px}
+.receipt-footer{text-align:center;border-top:2px dashed #000;padding-top:10px;margin-top:10px;font-size:11px}
+.receipt-actions{display:flex;gap:10px;margin-top:15px;flex-wrap:wrap}
+.receipt-actions .btn{flex:1;min-width:100px}
+.btn-print{background:#27ae60;color:white}
+.btn-pdf{background:#e74c3c;color:white}
+.btn-whatsapp{background:#25D366;color:white}
+@media print{body *{visibility:hidden}.receipt,.receipt *{visibility:visible}.receipt{position:absolute;left:0;top:0;width:80mm;border:none}}
 </style>
 </head>
 <body>
@@ -270,7 +290,7 @@ input:checked + .slider:before{transform:translateX(30px)}
 <div class="form-group"><label>Payment Method</label><select id="salePayment"><option>Cash</option><option>Telebirr</option><option>Bank Transfer</option><option>Chapa</option></select></div>
 <button class="btn btn-success" onclick="completeSale()">Complete Sale</button>
 </div>
-<div class="panel"><h2>🧾 Recent Sales</h2><table><thead><tr><th>Invoice</th><th>Customer</th><th>Laptop</th><th>Qty</th><th>Total</th><th>Date</th></tr></thead><tbody id="salesTable"></tbody></table></div>
+<div class="panel"><h2>🧾 Recent Sales</h2><table><thead><tr><th>Invoice</th><th>Customer</th><th>Laptop</th><th>Qty</th><th>Total</th><th>Date</th><th>Receipt</th></tr></thead><tbody id="salesTable"></tbody></table></div>
 </div>
 
 <div id="customers" class="tab-content hidden">
@@ -290,7 +310,6 @@ input:checked + .slider:before{transform:translateX(30px)}
 <div class="panel"><h2>🛡️ Warranty Tracking (Auto-Expiry Alerts)</h2><table><thead><tr><th>Customer</th><th>Laptop</th><th>Serial</th><th>Expires</th><th>Status</th></tr></thead><tbody id="warrantyTable"></tbody></table></div>
 </div>
 
-<!-- 🆕 NEW: Expense Tracking Tab -->
 <div id="expenses" class="tab-content hidden">
 <div class="panel">
 <h2>💰 Expense Summary (This Month)</h2>
@@ -572,6 +591,22 @@ input:checked + .slider:before{transform:translateX(30px)}
 
 </div>
 
+<!-- 🆕 NEW: Receipt Modal -->
+<div class="modal-overlay" id="receiptModal">
+<div class="modal receipt-modal">
+<h2>🧾 Sale Receipt</h2>
+<div id="receiptContent" class="receipt"></div>
+<div class="receipt-actions">
+<button class="btn btn-print" onclick="printReceipt()">🖨️ Print</button>
+<button class="btn btn-pdf" onclick="downloadReceiptPDF()">📄 PDF</button>
+<button class="btn btn-whatsapp" onclick="shareWhatsApp()">💬 WhatsApp</button>
+</div>
+<div class="modal-actions">
+<button class="btn btn-danger" onclick="closeReceipt()">✕ Close</button>
+</div>
+</div>
+</div>
+
 <!-- Edit Laptop Modal -->
 <div class="modal-overlay" id="editModal">
 <div class="modal">
@@ -653,6 +688,7 @@ input:checked + .slider:before{transform:translateX(30px)}
 const API='/api';
 let laptops=[],sales=[],customers=[],warranties=[],notifications=[],users=[],activityLogs=[],emailLogs=[],expenses=[];
 let revenueChart=null,bestSellerChart=null,salesTrendChart=null,expenseChart=null;
+let currentReceiptSale=null;
 
 function getAuthHeaders() {
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
@@ -780,7 +816,6 @@ function renderStats() {
     const revenue = sales.reduce((s, x) => s + x.total, 0);
     document.getElementById('statRevenue').textContent = revenue.toLocaleString();
     
-    // 🆕 NEW: Expense stats
     const totalExpenses = expenses.reduce((s, x) => s + x.amount, 0);
     document.getElementById('statExpenses').textContent = totalExpenses.toLocaleString();
     
@@ -801,7 +836,6 @@ function renderAlerts() {
         if (diff < 0) alerts.push({ type: 'danger', msg: `❌ EXPIRED: Warranty for ${w.customerName} - ${w.laptopModel}` });
         else if (diff < 30 * 24 * 3600 * 1000) alerts.push({ type: 'warning', msg: `⏰ EXPIRING SOON: ${w.customerName} - ${w.laptopModel} (Expires: ${d.toLocaleDateString()})` }); });
     
-    // 🆕 NEW: High expense alerts
     expenses.filter(e => e.amount > 50000).forEach(e => {
         alerts.push({ type: 'warning', msg: `💰 HIGH EXPENSE: ${e.category} - ${e.amount.toLocaleString()} ETB (${e.description || 'No description'})` });
     });
@@ -823,8 +857,17 @@ function renderLaptops() {
     document.getElementById('saleLaptop').innerHTML = laptops.filter(l => l.quantity > 0).map(l => `<option value="${l._id}">${l.brand} ${l.model} (${l.quantity} left) - ${l.price} ETB</option>`).join('');
 }
 
+// 🆕 UPDATED: renderSales with Receipt button
 function renderSales() {
-    document.getElementById('salesTable').innerHTML = sales.slice(-10).reverse().map(s => `<tr><td>${s.invoiceNo}</td><td>${s.customerName}</td><td>${s.laptopBrand} ${s.laptopModel}</td><td>${s.quantity}</td><td>${s.total} ETB</td><td>${new Date(s.date).toLocaleDateString()}</td></tr>`).join('');
+    document.getElementById('salesTable').innerHTML = sales.slice(-10).reverse().map(s => `<tr>
+        <td>${s.invoiceNo}</td>
+        <td>${s.customerName}</td>
+        <td>${s.laptopBrand} ${s.laptopModel}</td>
+        <td>${s.quantity}</td>
+        <td>${s.total} ETB</td>
+        <td>${new Date(s.date).toLocaleDateString()}</td>
+        <td><button class="btn btn-info btn-sm" onclick="showReceipt('${s._id}')">🧾 Receipt</button></td>
+    </tr>`).join('');
 }
 
 function renderCustomers() {
@@ -838,7 +881,6 @@ function renderWarranties() {
         return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`; }).join('');
 }
 
-// 🆕 NEW: Expense Tracking Functions
 async function loadExpenses() {
     try {
         const filter = document.getElementById('expenseFilter').value;
@@ -1016,7 +1058,6 @@ function generateReport() {
     if (bestSellerChart) bestSellerChart.destroy();
     bestSellerChart = new Chart(ctx2, { type: 'doughnut', data: { labels: sorted.map(x => x[0]), datasets: [{ data: sorted.map(x => x[1]), backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#27ae60', '#f39c12', '#e74c3c'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Best Sellers (Units Sold)' } } } });
 
-    // 🆕 NEW: Expense by category chart
     const expByCategory = {};
     filteredExpenses.forEach(e => { expByCategory[e.category] = (expByCategory[e.category] || 0) + e.amount; });
     const ctx3 = document.getElementById('expenseChart').getContext('2d');
@@ -1512,6 +1553,139 @@ async function logout() {
     localStorage.removeItem('token'); sessionStorage.removeItem('token');
     localStorage.removeItem('user'); sessionStorage.removeItem('user');
     window.location.href = '/login.html';
+}
+
+// 🆕 NEW: Receipt Printing Functions
+function showReceipt(saleId) {
+    const sale = sales.find(s => s._id === saleId);
+    if (!sale) return;
+    currentReceiptSale = sale;
+    const customer = customers.find(c => c._id === sale.customerId);
+    const warranty = warranties.find(w => w.laptopId === sale.laptopId);
+    const date = new Date(sale.date).toLocaleDateString();
+    const time = new Date(sale.date).toLocaleTimeString();
+    
+    const receiptHTML = `
+        <div class="receipt-header">
+            <h2>💻 Laptop Shop POS</h2>
+            <p>Bole, Addis Ababa, Ethiopia</p>
+            <p>Tel: 0911-123-456</p>
+            <p>www.laptopshop.et</p>
+        </div>
+        <div class="receipt-info">
+            <p><strong>Invoice:</strong> ${sale.invoiceNo}</p>
+            <p><strong>Date:</strong> ${date}</p>
+            <p><strong>Time:</strong> ${time}</p>
+            <p><strong>Customer:</strong> ${sale.customerName}</p>
+            ${customer?.phone ? `<p><strong>Phone:</strong> ${customer.phone}</p>` : ''}
+        </div>
+        <table class="receipt-table">
+            <tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>
+            <tr>
+                <td>${sale.laptopBrand} ${sale.laptopModel}</td>
+                <td>${sale.quantity}</td>
+                <td>${sale.unitPrice.toLocaleString()}</td>
+                <td>${sale.total.toLocaleString()}</td>
+            </tr>
+        </table>
+        <div class="receipt-total">
+            <p><strong>Subtotal:</strong> ${sale.total.toLocaleString()} ETB</p>
+            <p><strong>Payment:</strong> ${sale.payment}</p>
+            <p><strong>Status:</strong> ${sale.paymentStatus}</p>
+            ${warranty ? `<p><strong>Warranty:</strong> ${warranty.years} years (SN: ${warranty.serial})</p>` : ''}
+            <p class="grand-total">TOTAL: ${sale.total.toLocaleString()} ETB</p>
+        </div>
+        <div class="receipt-footer">
+            <p>Thank you for shopping with us! 🙏</p>
+            <p>Your warranty has been activated 🛡️</p>
+            <p>--- Laptop Shop POS ---</p>
+        </div>
+    `;
+    
+    document.getElementById('receiptContent').innerHTML = receiptHTML;
+    document.getElementById('receiptModal').classList.add('show');
+}
+
+function closeReceipt() {
+    document.getElementById('receiptModal').classList.remove('show');
+    currentReceiptSale = null;
+}
+
+function printReceipt() {
+    window.print();
+}
+
+function downloadReceiptPDF() {
+    if (!currentReceiptSale) return;
+    const sale = currentReceiptSale;
+    const customer = customers.find(c => c._id === sale.customerId);
+    const warranty = warranties.find(w => w.laptopId === sale.laptopId);
+    
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: [80, 200] });
+    
+    doc.setFontSize(14);
+    doc.text('Laptop Shop POS', 40, 10, { align: 'center' });
+    doc.setFontSize(8);
+    doc.text('Bole, Addis Ababa, Ethiopia', 40, 15, { align: 'center' });
+    doc.text('Tel: 0911-123-456', 40, 18, { align: 'center' });
+    doc.text('www.laptopshop.et', 40, 21, { align: 'center' });
+    
+    doc.line(5, 23, 75, 23);
+    
+    doc.setFontSize(9);
+    doc.text('Invoice: ' + sale.invoiceNo, 5, 28);
+    doc.text('Date: ' + new Date(sale.date).toLocaleDateString(), 5, 32);
+    doc.text('Customer: ' + sale.customerName, 5, 36);
+    if (customer?.phone) doc.text('Phone: ' + customer.phone, 5, 40);
+    
+    doc.line(5, 43, 75, 43);
+    
+    doc.text('Item', 5, 48);
+    doc.text('Qty', 45, 48);
+    doc.text('Total', 60, 48);
+    
+    doc.text(sale.laptopBrand, 5, 53);
+    doc.text(sale.laptopModel, 5, 56);
+    doc.text(String(sale.quantity), 45, 54);
+    doc.text(sale.total.toLocaleString(), 55, 54);
+    
+    doc.line(5, 60, 75, 60);
+    
+    doc.setFontSize(10);
+    doc.text('TOTAL: ' + sale.total.toLocaleString() + ' ETB', 40, 66, { align: 'center' });
+    
+    doc.setFontSize(8);
+    doc.text('Payment: ' + sale.payment, 5, 72);
+    doc.text('Status: ' + sale.paymentStatus, 5, 76);
+    if (warranty) {
+        doc.text('Warranty: ' + warranty.years + ' years', 5, 80);
+        doc.text('SN: ' + warranty.serial, 5, 84);
+    }
+    
+    doc.line(5, 88, 75, 88);
+    doc.setFontSize(8);
+    doc.text('Thank you for shopping!', 40, 93, { align: 'center' });
+    doc.text('Warranty activated', 40, 97, { align: 'center' });
+    
+    doc.save('receipt-' + sale.invoiceNo + '.pdf');
+    alert('📄 PDF downloaded successfully!');
+}
+
+function shareWhatsApp() {
+    if (!currentReceiptSale) return;
+    const sale = currentReceiptSale;
+    const customer = customers.find(c => c._id === sale.customerId);
+    
+    const message = '🧾 *Receipt from Laptop Shop POS*%0A%0AInvoice: ' + sale.invoiceNo + '%0ADate: ' + new Date(sale.date).toLocaleDateString() + '%0ACustomer: ' + sale.customerName + '%0A%0AItem: ' + sale.laptopBrand + ' ' + sale.laptopModel + '%0AQty: ' + sale.quantity + '%0ATotal: ' + sale.total.toLocaleString() + ' ETB%0A%0APayment: ' + sale.payment + '%0AStatus: ' + sale.paymentStatus + '%0A%0AThank you for shopping with us! 🙏';
+    
+    if (customer?.phone) {
+        let phone = customer.phone.replace(/\D/g, '');
+        if (phone.startsWith('0')) phone = '251' + phone.substring(1);
+        window.open('https://wa.me/' + phone + '?text=' + message, '_blank');
+    } else {
+        window.open('https://wa.me/?text=' + message, '_blank');
+    }
 }
 
 // Set default date for expense form
