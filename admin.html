@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="am">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -180,7 +180,6 @@ input:checked + .slider:before{transform:translateX(30px)}
 .expense-summary-card.blue{background:linear-gradient(135deg,#3498db,#2980b9)}
 .expense-summary-card.purple{background:linear-gradient(135deg,#9b59b6,#8e44ad)}
 
-/* 🆕 NEW: Receipt Printing Styles */
 .receipt-modal{max-width:400px}
 .receipt{background:white;color:black;padding:20px;font-family:'Courier New',monospace;font-size:13px;border:2px dashed #ccc;max-height:60vh;overflow-y:auto}
 .receipt-header{text-align:center;border-bottom:2px dashed #000;padding-bottom:10px;margin-bottom:10px}
@@ -200,6 +199,11 @@ input:checked + .slider:before{transform:translateX(30px)}
 .btn-pdf{background:#e74c3c;color:white}
 .btn-whatsapp{background:#25D366;color:white}
 @media print{body *{visibility:hidden}.receipt,.receipt *{visibility:visible}.receipt{position:absolute;left:0;top:0;width:80mm;border:none}}
+
+/* 🆕 NEW: Language Toggle Styles */
+.lang-toggle{background:rgba(255,255,255,0.2);color:white;border:2px solid rgba(255,255,255,0.5);padding:6px 12px;border-radius:20px;cursor:pointer;font-weight:600;font-size:0.85em;transition:all 0.3s;display:flex;align-items:center;gap:5px}
+.lang-toggle:hover{background:rgba(255,255,255,0.3);border-color:white}
+.lang-toggle .flag{font-size:1.2em}
 </style>
 </head>
 <body>
@@ -210,121 +214,125 @@ input:checked + .slider:before{transform:translateX(30px)}
 🔔
 <span class="notification-badge hidden" id="notificationBadge">0</span>
 </div>
+<button class="lang-toggle" id="langToggle" onclick="toggleLanguage()">
+<span class="flag" id="langFlag">🇬🇧</span>
+<span id="langText">English</span>
+</button>
 <span class="user-info" id="userInfo"></span>
-<button class="change-pw-btn" onclick="openChangePassword()">🔐 Change Password</button>
-<button class="logout-btn" onclick="logout()">Logout</button>
+<button class="change-pw-btn" onclick="openChangePassword()" data-i18n="changePassword">🔐 Change Password</button>
+<button class="logout-btn" onclick="logout()" data-i18n="logout">Logout</button>
 </div>
 </div>
 
 <div class="notification-dropdown" id="notificationDropdown">
 <div class="notification-header">
-<h3>🔔 Notifications</h3>
+<h3 data-i18n="notifications">🔔 Notifications</h3>
 <div class="notification-actions">
-<button onclick="markAllRead(event)">✓ Mark All Read</button>
-<button onclick="clearRead(event)">🗑️ Clear Read</button>
+<button onclick="markAllRead(event)" data-i18n="markAllRead">✓ Mark All Read</button>
+<button onclick="clearRead(event)" data-i18n="clearRead">🗑️ Clear Read</button>
 </div>
 </div>
 <div class="notification-list" id="notificationList">
-<div class="notification-empty">Loading notifications...</div>
+<div class="notification-empty" data-i18n="loadingNotifications">Loading notifications...</div>
 </div>
 </div>
 
 <div class="tabs" id="tabsContainer">
-<div class="tab active" onclick="showTab('dashboard')" data-role="admin,manager,cashier">📊 Dashboard</div>
-<div class="tab" onclick="showTab('inventory')" data-role="admin,manager">📦 Inventory</div>
-<div class="tab" onclick="showTab('sales')" data-role="admin,manager,cashier">💰 Sales</div>
-<div class="tab" onclick="showTab('customers')" data-role="admin,manager,cashier">👥 Customers</div>
-<div class="tab" onclick="showTab('warranty')" data-role="admin,manager,cashier">🛡️ Warranty</div>
-<div class="tab" onclick="showTab('expenses')" data-role="admin,manager">💸 Expenses</div>
-<div class="tab" onclick="showTab('reports')" data-role="admin,manager">📈 Reports</div>
-<div class="tab" onclick="showTab('analytics')" data-role="admin,manager">📊 Analytics</div>
-<div class="tab" onclick="showTab('alerts')" data-role="admin,manager,cashier">⚠️ Alerts</div>
-<div class="tab" onclick="showTab('users')" data-role="admin">👥 Users</div>
-<div class="tab" onclick="showTab('activity')" data-role="admin">📝 Activity Logs</div>
-<div class="tab" onclick="showTab('email-settings')" data-role="admin">📧 Email Settings</div>
-<div class="tab" onclick="showTab('email-logs')" data-role="admin">📬 Email Logs</div>
+<div class="tab active" onclick="showTab('dashboard')" data-role="admin,manager,cashier" data-i18n="tabDashboard">📊 Dashboard</div>
+<div class="tab" onclick="showTab('inventory')" data-role="admin,manager" data-i18n="tabInventory">📦 Inventory</div>
+<div class="tab" onclick="showTab('sales')" data-role="admin,manager,cashier" data-i18n="tabSales">💰 Sales</div>
+<div class="tab" onclick="showTab('customers')" data-role="admin,manager,cashier" data-i18n="tabCustomers">👥 Customers</div>
+<div class="tab" onclick="showTab('warranty')" data-role="admin,manager,cashier" data-i18n="tabWarranty">🛡️ Warranty</div>
+<div class="tab" onclick="showTab('expenses')" data-role="admin,manager" data-i18n="tabExpenses">💸 Expenses</div>
+<div class="tab" onclick="showTab('reports')" data-role="admin,manager" data-i18n="tabReports">📈 Reports</div>
+<div class="tab" onclick="showTab('analytics')" data-role="admin,manager" data-i18n="tabAnalytics">📊 Analytics</div>
+<div class="tab" onclick="showTab('alerts')" data-role="admin,manager,cashier" data-i18n="tabAlerts">⚠️ Alerts</div>
+<div class="tab" onclick="showTab('users')" data-role="admin" data-i18n="tabUsers">👥 Users</div>
+<div class="tab" onclick="showTab('activity')" data-role="admin" data-i18n="tabActivity">📝 Activity Logs</div>
+<div class="tab" onclick="showTab('email-settings')" data-role="admin" data-i18n="tabEmailSettings">📧 Email Settings</div>
+<div class="tab" onclick="showTab('email-logs')" data-role="admin" data-i18n="tabEmailLogs">📬 Email Logs</div>
 </div>
 
 <div class="content">
 
 <div id="dashboard" class="tab-content">
 <div class="stats-grid">
-<div class="stat-card"><h3>Total Laptops</h3><div class="value" id="statLaptops">0</div></div>
-<div class="stat-card"><h3>Total Sales</h3><div class="value" id="statSales">0</div></div>
-<div class="stat-card"><h3>Revenue (ETB)</h3><div class="value" id="statRevenue">0</div></div>
-<div class="stat-card expense"><h3>Expenses (ETB)</h3><div class="value" id="statExpenses">0</div></div>
-<div class="stat-card profit"><h3>Net Profit (ETB)</h3><div class="value" id="statProfit">0</div></div>
-<div class="stat-card alert"><h3>Low Stock</h3><div class="value" id="statLowStock">0</div></div>
-<div class="stat-card alert"><h3>Expiring Warranty</h3><div class="value" id="statWarranty">0</div></div>
+<div class="stat-card"><h3 data-i18n="totalLaptops">Total Laptops</h3><div class="value" id="statLaptops">0</div></div>
+<div class="stat-card"><h3 data-i18n="totalSales">Total Sales</h3><div class="value" id="statSales">0</div></div>
+<div class="stat-card"><h3 data-i18n="revenue">Revenue (ETB)</h3><div class="value" id="statRevenue">0</div></div>
+<div class="stat-card expense"><h3 data-i18n="expenses">Expenses (ETB)</h3><div class="value" id="statExpenses">0</div></div>
+<div class="stat-card profit"><h3 data-i18n="netProfit">Net Profit (ETB)</h3><div class="value" id="statProfit">0</div></div>
+<div class="stat-card alert"><h3 data-i18n="lowStock">Low Stock</h3><div class="value" id="statLowStock">0</div></div>
+<div class="stat-card alert"><h3 data-i18n="expiringWarranty">Expiring Warranty</h3><div class="value" id="statWarranty">0</div></div>
 </div>
-<div class="panel"><h2>🔔 Recent Alerts</h2><div id="recentAlerts"></div></div>
+<div class="panel"><h2 data-i18n="recentAlerts">🔔 Recent Alerts</h2><div id="recentAlerts"></div></div>
 </div>
 
 <div id="inventory" class="tab-content hidden">
 <div class="panel">
-<h2>➕ Add New Laptop</h2>
+<h2 data-i18n="addNewLaptop">➕ Add New Laptop</h2>
 <div class="form-row">
-<div class="form-group"><label>Brand</label><input type="text" id="invBrand" placeholder="Dell"></div>
-<div class="form-group"><label>Model</label><input type="text" id="invModel" placeholder="Xps 15"></div>
-<div class="form-group"><label>Price (ETB)</label><input type="number" id="invPrice" placeholder="5000"></div>
+<div class="form-group"><label data-i18n="brand">Brand</label><input type="text" id="invBrand" placeholder="Dell"></div>
+<div class="form-group"><label data-i18n="model">Model</label><input type="text" id="invModel" placeholder="Xps 15"></div>
+<div class="form-group"><label data-i18n="price">Price (ETB)</label><input type="number" id="invPrice" placeholder="5000"></div>
 </div>
 <div class="form-row">
-<div class="form-group"><label>Quantity</label><input type="number" id="invQuantity" placeholder="10"></div>
-<div class="form-group"><label>Warranty (years)</label><input type="number" id="invWarranty" placeholder="2"></div>
-<div class="form-group"><label>Cost Price (ETB)</label><input type="number" id="invCost" placeholder="3500"></div>
+<div class="form-group"><label data-i18n="quantity">Quantity</label><input type="number" id="invQuantity" placeholder="10"></div>
+<div class="form-group"><label data-i18n="warranty">Warranty (years)</label><input type="number" id="invWarranty" placeholder="2"></div>
+<div class="form-group"><label data-i18n="costPrice">Cost Price (ETB)</label><input type="number" id="invCost" placeholder="3500"></div>
 </div>
-<div class="form-group"><label>Image</label><input type="file" id="invImage" accept="image/*"></div>
-<button class="btn btn-primary" onclick="addLaptop()">Add Laptop</button>
+<div class="form-group"><label data-i18n="image">Image</label><input type="file" id="invImage" accept="image/*"></div>
+<button class="btn btn-primary" onclick="addLaptop()" data-i18n="addLaptop">Add Laptop</button>
 </div>
-<div class="panel"><h2>📦 Laptop Inventory</h2><table><thead><tr><th>Image</th><th>Brand</th><th>Model</th><th>Price</th><th>Qty</th><th>Warranty</th><th>Actions</th></tr></thead><tbody id="laptopsTable"></tbody></table></div>
+<div class="panel"><h2 data-i18n="laptopInventory">📦 Laptop Inventory</h2><table><thead><tr><th data-i18n="image">Image</th><th data-i18n="brand">Brand</th><th data-i18n="model">Model</th><th data-i18n="price">Price</th><th data-i18n="qty">Qty</th><th data-i18n="warranty">Warranty</th><th data-i18n="actions">Actions</th></tr></thead><tbody id="laptopsTable"></tbody></table></div>
 </div>
 
 <div id="sales" class="tab-content hidden">
 <div class="panel">
-<h2>💰 New Sale (POS)</h2>
+<h2 data-i18n="newSale">💰 New Sale (POS)</h2>
 <div class="form-row">
-<div class="form-group"><label>Customer</label><select id="saleCustomer"></select></div>
-<div class="form-group"><label>Laptop</label><select id="saleLaptop"></select></div>
-<div class="form-group"><label>Quantity</label><input type="number" id="saleQty" value="1" min="1"></div>
+<div class="form-group"><label data-i18n="customer">Customer</label><select id="saleCustomer"></select></div>
+<div class="form-group"><label data-i18n="laptop">Laptop</label><select id="saleLaptop"></select></div>
+<div class="form-group"><label data-i18n="quantity">Quantity</label><input type="number" id="saleQty" value="1" min="1"></div>
 </div>
-<div class="form-group"><label>Payment Method</label><select id="salePayment"><option>Cash</option><option>Telebirr</option><option>Bank Transfer</option><option>Chapa</option></select></div>
-<button class="btn btn-success" onclick="completeSale()">Complete Sale</button>
+<div class="form-group"><label data-i18n="paymentMethod">Payment Method</label><select id="salePayment"><option data-i18n="cash">Cash</option><option data-i18n="telebirr">Telebirr</option><option data-i18n="bankTransfer">Bank Transfer</option><option data-i18n="chapa">Chapa</option></select></div>
+<button class="btn btn-success" onclick="completeSale()" data-i18n="completeSale">Complete Sale</button>
 </div>
-<div class="panel"><h2>🧾 Recent Sales</h2><table><thead><tr><th>Invoice</th><th>Customer</th><th>Laptop</th><th>Qty</th><th>Total</th><th>Date</th><th>Receipt</th></tr></thead><tbody id="salesTable"></tbody></table></div>
+<div class="panel"><h2 data-i18n="recentSales">🧾 Recent Sales</h2><table><thead><tr><th data-i18n="invoice">Invoice</th><th data-i18n="customer">Customer</th><th data-i18n="laptop">Laptop</th><th data-i18n="qty">Qty</th><th data-i18n="total">Total</th><th data-i18n="date">Date</th><th data-i18n="receipt">Receipt</th></tr></thead><tbody id="salesTable"></tbody></table></div>
 </div>
 
 <div id="customers" class="tab-content hidden">
 <div class="panel">
-<h2>➕ Add Customer</h2>
+<h2 data-i18n="addCustomer">➕ Add Customer</h2>
 <div class="form-row">
-<div class="form-group"><label>Name</label><input type="text" id="custName"></div>
-<div class="form-group"><label>Phone</label><input type="text" id="custPhone"></div>
-<div class="form-group"><label>Email</label><input type="email" id="custEmail"></div>
+<div class="form-group"><label data-i18n="name">Name</label><input type="text" id="custName"></div>
+<div class="form-group"><label data-i18n="phone">Phone</label><input type="text" id="custPhone"></div>
+<div class="form-group"><label data-i18n="email">Email</label><input type="email" id="custEmail"></div>
 </div>
-<button class="btn btn-primary" onclick="addCustomer()">Add Customer</button>
+<button class="btn btn-primary" onclick="addCustomer()" data-i18n="addCustomerBtn">Add Customer</button>
 </div>
-<div class="panel"><h2>👥 Customers</h2><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody id="customersTable"></tbody></table></div>
+<div class="panel"><h2 data-i18n="customers">👥 Customers</h2><table><thead><tr><th data-i18n="name">Name</th><th data-i18n="phone">Phone</th><th data-i18n="email">Email</th></tr></thead><tbody id="customersTable"></tbody></table></div>
 </div>
 
 <div id="warranty" class="tab-content hidden">
-<div class="panel"><h2>🛡️ Warranty Tracking (Auto-Expiry Alerts)</h2><table><thead><tr><th>Customer</th><th>Laptop</th><th>Serial</th><th>Expires</th><th>Status</th></tr></thead><tbody id="warrantyTable"></tbody></table></div>
+<div class="panel"><h2 data-i18n="warrantyTracking">🛡️ Warranty Tracking (Auto-Expiry Alerts)</h2><table><thead><tr><th data-i18n="customer">Customer</th><th data-i18n="laptop">Laptop</th><th data-i18n="serial">Serial</th><th data-i18n="expires">Expires</th><th data-i18n="status">Status</th></tr></thead><tbody id="warrantyTable"></tbody></table></div>
 </div>
 
 <div id="expenses" class="tab-content hidden">
 <div class="panel">
-<h2>💰 Expense Summary (This Month)</h2>
+<h2 data-i18n="expenseSummary">💰 Expense Summary (This Month)</h2>
 <div class="report-grid" id="expenseSummary"></div>
 </div>
 
 <div class="panel">
-<h2>➕ Add New Expense</h2>
+<h2 data-i18n="addNewExpense">➕ Add New Expense</h2>
 <div class="form-row">
 <div class="form-group">
-<label>📅 Date</label>
+<label data-i18n="date">📅 Date</label>
 <input type="date" id="expDate">
 </div>
 <div class="form-group">
-<label>📂 Category</label>
+<label data-i18n="category">📂 Category</label>
 <select id="expCategory">
 <option value="rent">🏠 Rent (ኪራይ)</option>
 <option value="utilities">⚡ Utilities (ውሃ/ኤሌክትሪክ)</option>
@@ -337,27 +345,27 @@ input:checked + .slider:before{transform:translateX(30px)}
 </select>
 </div>
 <div class="form-group">
-<label>💰 Amount (ETB)</label>
+<label data-i18n="amount">💰 Amount (ETB)</label>
 <input type="number" id="expAmount" placeholder="15000">
 </div>
 </div>
 <div class="form-group">
-<label>📝 Description</label>
+<label data-i18n="description">📝 Description</label>
 <input type="text" id="expDescription" placeholder="Monthly shop rent">
 </div>
 <div class="form-group">
-<label>📎 Receipt Image (optional)</label>
+<label data-i18n="receiptImage">📎 Receipt Image (optional)</label>
 <input type="file" id="expReceipt" accept="image/*">
 </div>
-<button class="btn btn-primary" onclick="addExpense()">💾 Add Expense</button>
+<button class="btn btn-primary" onclick="addExpense()" data-i18n="addExpense">💾 Add Expense</button>
 <div id="expenseMsg" style="margin-top:15px;padding:10px;border-radius:8px;display:none"></div>
 </div>
 
 <div class="panel">
-<h2>📋 All Expenses</h2>
+<h2 data-i18n="allExpenses">📋 All Expenses</h2>
 <div class="report-actions">
 <select id="expenseFilter" onchange="loadExpenses()">
-<option value="all">All Categories</option>
+<option value="all" data-i18n="allCategories">All Categories</option>
 <option value="rent">🏠 Rent</option>
 <option value="utilities">⚡ Utilities</option>
 <option value="salaries">👥 Salaries</option>
@@ -368,19 +376,19 @@ input:checked + .slider:before{transform:translateX(30px)}
 <option value="other">📋 Other</option>
 </select>
 <select id="expenseMonth" onchange="loadExpenses()">
-<option value="">All Time</option>
-<option value="current">This Month</option>
-<option value="last">Last Month</option>
+<option value="" data-i18n="allTime">All Time</option>
+<option value="current" data-i18n="thisMonth">This Month</option>
+<option value="last" data-i18n="lastMonth">Last Month</option>
 </select>
 </div>
 <table>
 <thead>
 <tr>
-<th>Date</th>
-<th>Category</th>
-<th>Amount</th>
-<th>Description</th>
-<th>Actions</th>
+<th data-i18n="date">Date</th>
+<th data-i18n="category">Category</th>
+<th data-i18n="amount">Amount</th>
+<th data-i18n="description">Description</th>
+<th data-i18n="actions">Actions</th>
 </tr>
 </thead>
 <tbody id="expensesTable"></tbody>
@@ -390,15 +398,15 @@ input:checked + .slider:before{transform:translateX(30px)}
 
 <div id="reports" class="tab-content hidden">
 <div class="panel">
-<h2>📈 Advanced Reports</h2>
+<h2 data-i18n="advancedReports">📈 Advanced Reports</h2>
 <div class="report-actions">
 <select id="reportPeriod" onchange="generateReport()">
-<option value="daily">Daily</option>
-<option value="weekly">Weekly</option>
-<option value="monthly">Monthly</option>
-<option value="all">All Time</option>
+<option value="daily" data-i18n="daily">Daily</option>
+<option value="weekly" data-i18n="weekly">Weekly</option>
+<option value="monthly" data-i18n="monthly">Monthly</option>
+<option value="all" data-i18n="allTime">All Time</option>
 </select>
-<button class="btn btn-info" onclick="exportPDF()">📥 Export PDF</button>
+<button class="btn btn-info" onclick="exportPDF()" data-i18n="exportPDF">📥 Export PDF</button>
 </div>
 <div class="report-grid" id="reportStats"></div>
 <div class="chart-container"><canvas id="revenueChart"></canvas></div>
@@ -410,95 +418,95 @@ input:checked + .slider:before{transform:translateX(30px)}
 
 <div id="analytics" class="tab-content hidden">
 <div class="panel">
-<h2>📊 Advanced Analytics Dashboard</h2>
+<h2 data-i18n="advancedAnalytics">📊 Advanced Analytics Dashboard</h2>
 <div class="report-actions">
 <select id="analyticsPeriod" onchange="generateAnalytics()">
-<option value="7">Last 7 Days</option>
-<option value="30" selected>Last 30 Days</option>
-<option value="90">Last 90 Days</option>
-<option value="365">Last Year</option>
+<option value="7" data-i18n="last7Days">Last 7 Days</option>
+<option value="30" selected data-i18n="last30Days">Last 30 Days</option>
+<option value="90" data-i18n="last90Days">Last 90 Days</option>
+<option value="365" data-i18n="lastYear">Last Year</option>
 </select>
 </div>
 
 <div class="period-comparison" style="margin-bottom:20px">
 <div class="period-box current">
-<div class="period-label">📅 Current Period</div>
+<div class="period-label" data-i18n="currentPeriod">📅 Current Period</div>
 <div class="period-value" id="currentRevenue">0 ETB</div>
 </div>
 <div class="period-box previous">
-<div class="period-label">📅 Previous Period</div>
+<div class="period-label" data-i18n="previousPeriod">📅 Previous Period</div>
 <div class="period-value" id="previousRevenue">0 ETB</div>
 </div>
 </div>
 
 <div class="analytics-grid">
 <div class="forecast-card">
-<h4>💰 Revenue Forecast (Next 30 Days)</h4>
+<h4 data-i18n="revenueForecast">💰 Revenue Forecast (Next 30 Days)</h4>
 <div class="forecast-value" id="revenueForecast">0 ETB</div>
-<div class="forecast-change" id="revenueTrend">📈 Trend: Calculating...</div>
+<div class="forecast-change" id="revenueTrend" data-i18n="trendCalculating">📈 Trend: Calculating...</div>
 </div>
 <div class="forecast-card" style="background:linear-gradient(135deg,#27ae60,#2ecc71)">
-<h4>📦 Sales Forecast (Next 30 Days)</h4>
+<h4 data-i18n="salesForecast">📦 Sales Forecast (Next 30 Days)</h4>
 <div class="forecast-value" id="salesForecast">0</div>
-<div class="forecast-change" id="salesTrend">📈 Trend: Calculating...</div>
+<div class="forecast-change" id="salesTrend" data-i18n="trendCalculating">📈 Trend: Calculating...</div>
 </div>
 </div>
 
 <div class="analytics-card" style="margin-bottom:20px">
-<h3>📈 Sales Trend Over Time</h3>
+<h3 data-i18n="salesTrend">📈 Sales Trend Over Time</h3>
 <div class="chart-container"><canvas id="salesTrendChart"></canvas></div>
 </div>
 
 <div class="analytics-grid">
 <div class="analytics-card">
-<h3>🏆 Top Customers by Revenue</h3>
+<h3 data-i18n="topCustomersRevenue">🏆 Top Customers by Revenue</h3>
 <div id="topCustomersList"></div>
 </div>
 <div class="analytics-card">
-<h3>📊 Top Customers by Purchases</h3>
+<h3 data-i18n="topCustomersPurchases">📊 Top Customers by Purchases</h3>
 <div id="topCustomersByPurchases"></div>
 </div>
 </div>
 
 <div class="analytics-card" style="margin-top:20px">
-<h3>📦 Inventory Predictions (Based on Sales Velocity)</h3>
+<h3 data-i18n="inventoryPredictions">📦 Inventory Predictions (Based on Sales Velocity)</h3>
 <div id="inventoryPredictions"></div>
 </div>
 </div>
 </div>
 
 <div id="alerts" class="tab-content hidden">
-<div class="panel"><h2>⚠️ All Automated Alerts</h2><div id="allAlerts"></div></div>
+<div class="panel"><h2 data-i18n="allAlerts">⚠️ All Automated Alerts</h2><div id="allAlerts"></div></div>
 </div>
 
 <div id="users" class="tab-content hidden">
 <div class="panel">
-<h2>👥 User Management</h2>
+<h2 data-i18n="userManagement">👥 User Management</h2>
 <div class="form-row">
-<div class="form-group"><label>Username</label><input type="text" id="newUsername" placeholder="username"></div>
-<div class="form-group"><label>Full Name</label><input type="text" id="newFullName" placeholder="Full Name"></div>
-<div class="form-group"><label>Password</label><input type="password" id="newPassword" placeholder="Password"></div>
-<div class="form-group"><label>Role</label><select id="newRole"><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+<div class="form-group"><label data-i18n="username">Username</label><input type="text" id="newUsername" placeholder="username"></div>
+<div class="form-group"><label data-i18n="fullName">Full Name</label><input type="text" id="newFullName" placeholder="Full Name"></div>
+<div class="form-group"><label data-i18n="password">Password</label><input type="password" id="newPassword" placeholder="Password"></div>
+<div class="form-group"><label data-i18n="role">Role</label><select id="newRole"><option value="cashier" data-i18n="cashier">Cashier</option><option value="manager" data-i18n="manager">Manager</option><option value="admin" data-i18n="admin">Admin</option></select></div>
 </div>
-<button class="btn btn-primary" onclick="createUser()">➕ Create User</button>
+<button class="btn btn-primary" onclick="createUser()" data-i18n="createUser">➕ Create User</button>
 </div>
-<div class="panel"><h2>👥 All Users</h2><table><thead><tr><th>Username</th><th>Full Name</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead><tbody id="usersTable"></tbody></table></div>
+<div class="panel"><h2 data-i18n="allUsers">👥 All Users</h2><table><thead><tr><th data-i18n="username">Username</th><th data-i18n="fullName">Full Name</th><th data-i18n="role">Role</th><th data-i18n="status">Status</th><th data-i18n="lastLogin">Last Login</th><th data-i18n="actions">Actions</th></tr></thead><tbody id="usersTable"></tbody></table></div>
 </div>
 
 <div id="activity" class="tab-content hidden">
 <div class="panel">
-<h2>📝 Activity Logs</h2>
-<table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th></tr></thead><tbody id="activityTable"></tbody></table>
+<h2 data-i18n="activityLogs">📝 Activity Logs</h2>
+<table><thead><tr><th data-i18n="time">Time</th><th data-i18n="user">User</th><th data-i18n="action">Action</th><th data-i18n="details">Details</th></tr></thead><tbody id="activityTable"></tbody></table>
 </div>
 </div>
 
 <div id="email-settings" class="tab-content hidden">
 <div class="panel">
-<h2>📧 Email Settings (Resend)</h2>
+<h2 data-i18n="emailSettings">📧 Email Settings (Resend)</h2>
 <div id="emailStatusBadge"></div>
 
 <div class="resend-help">
-<h4>📖 How to Setup Resend Email:</h4>
+<h4 data-i18n="howToSetup">📖 How to Setup Resend Email:</h4>
 <ol>
 <li>Go to <strong><a href="https://resend.com" target="_blank">resend.com</a></strong> and create a free account</li>
 <li>Go to <strong>API Keys</strong> section (left sidebar)</li>
@@ -510,23 +518,23 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 
 <div class="form-group">
-<label>🔑 Resend API Key</label>
+<label data-i18n="resendApiKey">🔑 Resend API Key</label>
 <input type="password" id="resendApiKey" placeholder="re_xxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
 <small style="color:#666;font-size:0.85em">Starts with "re_" - only shown once when created</small>
 </div>
 
 <div class="form-row">
-<div class="form-group"><label>From Email</label><input type="email" id="fromEmail" placeholder="onboarding@resend.dev"></div>
-<div class="form-group"><label>From Name</label><input type="text" id="fromName" placeholder="Laptop Shop POS"></div>
+<div class="form-group"><label data-i18n="fromEmail">From Email</label><input type="email" id="fromEmail" placeholder="onboarding@resend.dev"></div>
+<div class="form-group"><label data-i18n="fromName">From Name</label><input type="text" id="fromName" placeholder="Laptop Shop POS"></div>
 </div>
 
-<div class="form-group"><label>Admin Email (for alerts & reports)</label><input type="email" id="adminEmail" placeholder="admin@yourshop.com"></div>
+<div class="form-group"><label data-i18n="adminEmail">Admin Email (for alerts & reports)</label><input type="email" id="adminEmail" placeholder="admin@yourshop.com"></div>
 
-<h3 style="margin:20px 0 10px;color:#333">🔔 Email Features:</h3>
+<h3 style="margin:20px 0 10px;color:#333" data-i18n="emailFeatures">🔔 Email Features:</h3>
 <div class="setting-row">
 <div>
-<div class="setting-label">Enable Email System</div>
-<div class="setting-desc">Master switch for all email features</div>
+<div class="setting-label" data-i18n="enableEmailSystem">Enable Email System</div>
+<div class="setting-desc" data-i18n="enableEmailDesc">Master switch for all email features</div>
 </div>
 <label class="toggle-switch">
 <input type="checkbox" id="emailEnabled">
@@ -535,8 +543,8 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 <div class="setting-row">
 <div>
-<div class="setting-label">📝 Send Invoice Emails</div>
-<div class="setting-desc">Send invoice to customer after sale</div>
+<div class="setting-label" data-i18n="sendInvoiceEmails">📝 Send Invoice Emails</div>
+<div class="setting-desc" data-i18n="sendInvoiceDesc">Send invoice to customer after sale</div>
 </div>
 <label class="toggle-switch">
 <input type="checkbox" id="sendInvoice">
@@ -545,8 +553,8 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 <div class="setting-row">
 <div>
-<div class="setting-label">⏰ Warranty Expiry Alerts</div>
-<div class="setting-desc">Notify admin when warranty expires soon</div>
+<div class="setting-label" data-i18n="warrantyExpiryAlerts">⏰ Warranty Expiry Alerts</div>
+<div class="setting-desc" data-i18n="warrantyExpiryDesc">Notify admin when warranty expires soon</div>
 </div>
 <label class="toggle-switch">
 <input type="checkbox" id="sendWarrantyAlert">
@@ -555,8 +563,8 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 <div class="setting-row">
 <div>
-<div class="setting-label">📊 Daily Sales Report</div>
-<div class="setting-desc">Send daily summary to admin at 8 AM</div>
+<div class="setting-label" data-i18n="dailySalesReport">📊 Daily Sales Report</div>
+<div class="setting-desc" data-i18n="dailyReportDesc">Send daily summary to admin at 8 AM</div>
 </div>
 <label class="toggle-switch">
 <input type="checkbox" id="sendDailyReport">
@@ -565,8 +573,8 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 <div class="setting-row">
 <div>
-<div class="setting-label">🎉 Welcome Email</div>
-<div class="setting-desc">Send welcome email to new customers</div>
+<div class="setting-label" data-i18n="welcomeEmail">🎉 Welcome Email</div>
+<div class="setting-desc" data-i18n="welcomeEmailDesc">Send welcome email to new customers</div>
 </div>
 <label class="toggle-switch">
 <input type="checkbox" id="sendWelcomeEmail">
@@ -575,8 +583,8 @@ input:checked + .slider:before{transform:translateX(30px)}
 </div>
 
 <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
-<button class="btn btn-primary" onclick="saveEmailSettings()">💾 Save Settings</button>
-<button class="btn btn-info" onclick="testEmail()">🧪 Send Test Email</button>
+<button class="btn btn-primary" onclick="saveEmailSettings()" data-i18n="saveSettings">💾 Save Settings</button>
+<button class="btn btn-info" onclick="testEmail()" data-i18n="sendTestEmail">🧪 Send Test Email</button>
 </div>
 <div id="emailSettingsMsg" style="margin-top:15px;padding:10px;border-radius:8px;display:none"></div>
 </div>
@@ -584,8 +592,8 @@ input:checked + .slider:before{transform:translateX(30px)}
 
 <div id="email-logs" class="tab-content hidden">
 <div class="panel">
-<h2>📬 Email Logs</h2>
-<table><thead><tr><th>Time</th><th>To</th><th>Subject</th><th>Type</th><th>Status</th><th>Error</th></tr></thead><tbody id="emailLogsTable"></tbody></table>
+<h2 data-i18n="emailLogs">📬 Email Logs</h2>
+<table><thead><tr><th data-i18n="time">Time</th><th data-i18n="to">To</th><th data-i18n="subject">Subject</th><th data-i18n="type">Type</th><th data-i18n="status">Status</th><th data-i18n="error">Error</th></tr></thead><tbody id="emailLogsTable"></tbody></table>
 </div>
 </div>
 
@@ -594,15 +602,15 @@ input:checked + .slider:before{transform:translateX(30px)}
 <!-- 🆕 NEW: Receipt Modal -->
 <div class="modal-overlay" id="receiptModal">
 <div class="modal receipt-modal">
-<h2>🧾 Sale Receipt</h2>
+<h2 data-i18n="saleReceipt">🧾 Sale Receipt</h2>
 <div id="receiptContent" class="receipt"></div>
 <div class="receipt-actions">
-<button class="btn btn-print" onclick="printReceipt()">🖨️ Print</button>
-<button class="btn btn-pdf" onclick="downloadReceiptPDF()">📄 PDF</button>
-<button class="btn btn-whatsapp" onclick="shareWhatsApp()">💬 WhatsApp</button>
+<button class="btn btn-print" onclick="printReceipt()" data-i18n="print">🖨️ Print</button>
+<button class="btn btn-pdf" onclick="downloadReceiptPDF()" data-i18n="pdf">📄 PDF</button>
+<button class="btn btn-whatsapp" onclick="shareWhatsApp()" data-i18n="whatsapp">💬 WhatsApp</button>
 </div>
 <div class="modal-actions">
-<button class="btn btn-danger" onclick="closeReceipt()">✕ Close</button>
+<button class="btn btn-danger" onclick="closeReceipt()" data-i18n="close">✕ Close</button>
 </div>
 </div>
 </div>
@@ -610,18 +618,18 @@ input:checked + .slider:before{transform:translateX(30px)}
 <!-- Edit Laptop Modal -->
 <div class="modal-overlay" id="editModal">
 <div class="modal">
-<h2>✏️ Edit Laptop</h2>
+<h2 data-i18n="editLaptop">✏️ Edit Laptop</h2>
 <input type="hidden" id="editId">
-<div class="form-group"><label>Brand</label><input type="text" id="editBrand"></div>
-<div class="form-group"><label>Model</label><input type="text" id="editModel"></div>
-<div class="form-group"><label>Price (ETB)</label><input type="number" id="editPrice"></div>
-<div class="form-group"><label>Quantity</label><input type="number" id="editQuantity"></div>
-<div class="form-group"><label>Warranty (years)</label><input type="number" id="editWarranty"></div>
-<div class="form-group"><label>Cost Price (ETB)</label><input type="number" id="editCost"></div>
-<div class="form-group"><label>New Image (optional)</label><input type="file" id="editImage" accept="image/*"></div>
+<div class="form-group"><label data-i18n="brand">Brand</label><input type="text" id="editBrand"></div>
+<div class="form-group"><label data-i18n="model">Model</label><input type="text" id="editModel"></div>
+<div class="form-group"><label data-i18n="price">Price (ETB)</label><input type="number" id="editPrice"></div>
+<div class="form-group"><label data-i18n="quantity">Quantity</label><input type="number" id="editQuantity"></div>
+<div class="form-group"><label data-i18n="warranty">Warranty (years)</label><input type="number" id="editWarranty"></div>
+<div class="form-group"><label data-i18n="costPrice">Cost Price (ETB)</label><input type="number" id="editCost"></div>
+<div class="form-group"><label data-i18n="newImage">New Image (optional)</label><input type="file" id="editImage" accept="image/*"></div>
 <div class="modal-actions">
-<button class="btn btn-primary" onclick="saveEdit()">💾 Save Changes</button>
-<button class="btn btn-danger" onclick="closeEdit()">✕ Cancel</button>
+<button class="btn btn-primary" onclick="saveEdit()" data-i18n="saveChanges">💾 Save Changes</button>
+<button class="btn btn-danger" onclick="closeEdit()" data-i18n="cancel">✕ Cancel</button>
 </div>
 </div>
 </div>
@@ -629,10 +637,10 @@ input:checked + .slider:before{transform:translateX(30px)}
 <!-- Edit Expense Modal -->
 <div class="modal-overlay" id="editExpenseModal">
 <div class="modal">
-<h2>✏️ Edit Expense</h2>
+<h2 data-i18n="editExpense">✏️ Edit Expense</h2>
 <input type="hidden" id="editExpenseId">
-<div class="form-group"><label>Date</label><input type="date" id="editExpDate"></div>
-<div class="form-group"><label>Category</label>
+<div class="form-group"><label data-i18n="date">Date</label><input type="date" id="editExpDate"></div>
+<div class="form-group"><label data-i18n="category">Category</label>
 <select id="editExpCategory">
 <option value="rent">🏠 Rent</option>
 <option value="utilities">⚡ Utilities</option>
@@ -644,11 +652,11 @@ input:checked + .slider:before{transform:translateX(30px)}
 <option value="other">📋 Other</option>
 </select>
 </div>
-<div class="form-group"><label>Amount (ETB)</label><input type="number" id="editExpAmount"></div>
-<div class="form-group"><label>Description</label><input type="text" id="editExpDescription"></div>
+<div class="form-group"><label data-i18n="amount">Amount (ETB)</label><input type="number" id="editExpAmount"></div>
+<div class="form-group"><label data-i18n="description">Description</label><input type="text" id="editExpDescription"></div>
 <div class="modal-actions">
-<button class="btn btn-primary" onclick="saveEditExpense()">💾 Save</button>
-<button class="btn btn-danger" onclick="closeEditExpense()">✕ Cancel</button>
+<button class="btn btn-primary" onclick="saveEditExpense()" data-i18n="save">💾 Save</button>
+<button class="btn btn-danger" onclick="closeEditExpense()" data-i18n="cancel">✕ Cancel</button>
 </div>
 </div>
 </div>
@@ -656,14 +664,14 @@ input:checked + .slider:before{transform:translateX(30px)}
 <!-- Change Password Modal -->
 <div class="modal-overlay" id="changePasswordModal">
 <div class="modal">
-<h2>🔐 Change Password</h2>
-<div class="form-group"><label>Current Password</label><input type="password" id="currentPassword" placeholder="Enter current password"></div>
-<div class="form-group"><label>New Password</label><input type="password" id="newPasswordChange" placeholder="Enter new password (min 6 characters)"></div>
-<div class="form-group"><label>Confirm New Password</label><input type="password" id="confirmPassword" placeholder="Confirm new password"></div>
+<h2 data-i18n="changePassword">🔐 Change Password</h2>
+<div class="form-group"><label data-i18n="currentPassword">Current Password</label><input type="password" id="currentPassword" placeholder="Enter current password"></div>
+<div class="form-group"><label data-i18n="newPassword">New Password</label><input type="password" id="newPasswordChange" placeholder="Enter new password (min 6 characters)"></div>
+<div class="form-group"><label data-i18n="confirmPassword">Confirm New Password</label><input type="password" id="confirmPassword" placeholder="Confirm new password"></div>
 <div id="passwordMsg" style="margin:10px 0;padding:10px;border-radius:8px;display:none"></div>
 <div class="modal-actions">
-<button class="btn btn-primary" onclick="changePassword()">💾 Change Password</button>
-<button class="btn btn-danger" onclick="closeChangePassword()">✕ Cancel</button>
+<button class="btn btn-primary" onclick="changePassword()" data-i18n="changePasswordBtn">💾 Change Password</button>
+<button class="btn btn-danger" onclick="closeChangePassword()" data-i18n="cancel">✕ Cancel</button>
 </div>
 </div>
 </div>
@@ -671,15 +679,15 @@ input:checked + .slider:before{transform:translateX(30px)}
 <!-- Edit User Modal -->
 <div class="modal-overlay" id="editUserModal">
 <div class="modal">
-<h2>✏️ Edit User</h2>
+<h2 data-i18n="editUser">✏️ Edit User</h2>
 <input type="hidden" id="editUserId">
-<div class="form-group"><label>Full Name</label><input type="text" id="editUserFullName"></div>
-<div class="form-group"><label>Role</label><select id="editUserRole"><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
-<div class="form-group"><label>New Password (optional)</label><input type="password" id="editUserPassword" placeholder="Leave empty to keep current"></div>
-<div class="form-group"><label>Status</label><select id="editUserActive"><option value="true">Active</option><option value="false">Inactive</option></select></div>
+<div class="form-group"><label data-i18n="fullName">Full Name</label><input type="text" id="editUserFullName"></div>
+<div class="form-group"><label data-i18n="role">Role</label><select id="editUserRole"><option value="cashier" data-i18n="cashier">Cashier</option><option value="manager" data-i18n="manager">Manager</option><option value="admin" data-i18n="admin">Admin</option></select></div>
+<div class="form-group"><label data-i18n="newPasswordOptional">New Password (optional)</label><input type="password" id="editUserPassword" placeholder="Leave empty to keep current"></div>
+<div class="form-group"><label data-i18n="status">Status</label><select id="editUserActive"><option value="true" data-i18n="active">Active</option><option value="false" data-i18n="inactive">Inactive</option></select></div>
 <div class="modal-actions">
-<button class="btn btn-primary" onclick="saveEditUser()">💾 Save Changes</button>
-<button class="btn btn-danger" onclick="closeEditUser()">✕ Cancel</button>
+<button class="btn btn-primary" onclick="saveEditUser()" data-i18n="saveChanges">💾 Save Changes</button>
+<button class="btn btn-danger" onclick="closeEditUser()" data-i18n="cancel">✕ Cancel</button>
 </div>
 </div>
 </div>
@@ -689,6 +697,550 @@ const API='/api';
 let laptops=[],sales=[],customers=[],warranties=[],notifications=[],users=[],activityLogs=[],emailLogs=[],expenses=[];
 let revenueChart=null,bestSellerChart=null,salesTrendChart=null,expenseChart=null;
 let currentReceiptSale=null;
+
+// 🆕 NEW: Language System
+let currentLang = localStorage.getItem('pos_lang') || 'am';
+
+const translations = {
+    am: {
+        changePassword: '🔐 የይለፍ ቃል ቀይር',
+        logout: 'ውጣ',
+        notifications: '🔔 ማሳሰቢያዎች',
+        markAllRead: '✓ ሁሉንም ተነብቧል አድርግ',
+        clearRead: '🗑️ የተነበቡትን ሰርዝ',
+        loadingNotifications: 'ማሳሰቢያዎችን በመጫን ላይ...',
+        noNotifications: '🔔 ማሳሰቢያ የለም',
+        tabDashboard: '📊 ዳሽቦርድ',
+        tabInventory: '📦 ክምችት',
+        tabSales: '💰 ሽያጭ',
+        tabCustomers: '👥 ደንበኞች',
+        tabWarranty: '🛡️ ዋስትና',
+        tabExpenses: '💸 ወጪዎች',
+        tabReports: '📈 ሪፖርቶች',
+        tabAnalytics: '📊 ትንተና',
+        tabAlerts: '⚠️ ማስጠንቀቂያዎች',
+        tabUsers: '👥 ተጠቃሚዎች',
+        tabActivity: '📝 እንቅስቃሴ መዝገቦች',
+        tabEmailSettings: '📧 የኢሜይል ቅንብሮች',
+        tabEmailLogs: '📬 የኢሜይል መዝገቦች',
+        totalLaptops: 'ጠቅላላ ላፕቶፖች',
+        totalSales: 'ጠቅላላ ሽያጮች',
+        revenue: 'ገቢ (ETB)',
+        expenses: 'ወጪዎች (ETB)',
+        netProfit: 'የተጣራ ትርፍ (ETB)',
+        lowStock: 'ዝቅተኛ ክምችት',
+        expiringWarranty: 'የሚያልቅ ዋስትና',
+        recentAlerts: '🔔 የቅርብ ጊዜ ማስጠንቀቂያዎች',
+        addNewLaptop: '➕ አዲስ ላፕቶፕ ጨምር',
+        brand: 'ብራንድ',
+        model: 'ሞዴል',
+        price: 'ዋጋ (ETB)',
+        quantity: 'ብዛት',
+        warranty: 'ዋስትና (ዓመታት)',
+        costPrice: 'የወጪ ዋጋ (ETB)',
+        image: 'ምስል',
+        addLaptop: 'ላፕቶፕ ጨምር',
+        laptopInventory: '📦 የላፕቶፕ ክምችት',
+        actions: 'እርምጃዎች',
+        newSale: '💰 አዲስ ሽያጭ (POS)',
+        customer: 'ደንበኛ',
+        laptop: 'ላፕቶፕ',
+        paymentMethod: 'የክፍያ ዘዴ',
+        cash: 'ጥሬ ገንዘብ',
+        telebirr: 'ቴሌብር',
+        bankTransfer: 'የባንክ ዝውውር',
+        chapa: 'ቻፓ',
+        completeSale: 'ሽያጭ ጨርስ',
+        recentSales: '🧾 የቅርብ ጊዜ ሽያጮች',
+        invoice: 'ኢንቮይስ',
+        qty: 'ብዛት',
+        total: 'ጠቅላላ',
+        date: 'ቀን',
+        receipt: 'ደረሰኝ',
+        addCustomer: '➕ ደንበኛ ጨምር',
+        name: 'ስም',
+        phone: 'ስልክ',
+        email: 'ኢሜይል',
+        addCustomerBtn: 'ደንበኛ ጨምር',
+        customers: '👥 ደንበኞች',
+        warrantyTracking: '🛡️ የዋስትና ክትትል (በራስ-ሰር ማስጠንቀቂያ)',
+        serial: 'ተከታታይ ቁጥር',
+        expires: 'ያልቀው',
+        status: 'ሁኔታ',
+        expenseSummary: '💰 የወጪ ማጠቃለያ (ዚህ ወር)',
+        addNewExpense: '➕ አዲስ ወጪ ጨምር',
+        category: 'ምድብ',
+        amount: 'መጠን (ETB)',
+        description: 'መግለጫ',
+        receiptImage: '📎 የደረሰኝ ምስል (አማራጭ)',
+        addExpense: '💾 ወጪ ጨምር',
+        allExpenses: '📋 ሁሉም ወጪዎች',
+        allCategories: 'ሁሉም ምድቦች',
+        allTime: 'ሁሉም ጊዜ',
+        thisMonth: 'ዚህ ወር',
+        lastMonth: 'ያለፈው ወር',
+        advancedReports: '📈 የላቀ ሪፖርቶች',
+        daily: 'ዕለታዊ',
+        weekly: 'ሳምንታዊ',
+        monthly: 'ወርሃዊ',
+        exportPDF: '📥 PDF ወደ ውጭ ላክ',
+        advancedAnalytics: '📊 የላቀ የትንተና ዳሽቦርድ',
+        last7Days: 'የመጨረሻ 7 ቀናት',
+        last30Days: 'የመጨረሻ 30 ቀናት',
+        last90Days: 'የመጨረሻ 90 ቀናት',
+        lastYear: 'ያለፈው ዓመት',
+        currentPeriod: '📅 የአሁን ጊዜ',
+        previousPeriod: '📅 ቀዳሚ ጊዜ',
+        revenueForecast: '💰 የገቢ ትንበያ (ቀጣይ 30 ቀናት)',
+        salesForecast: '📦 የሽያጭ ትንበያ (ቀጣይ 30 ቀናት)',
+        trendCalculating: '📈 አዝማሚያ: በማስላት ላይ...',
+        salesTrend: '📈 የሽያጭ አዝማሚያ',
+        topCustomersRevenue: '🏆 ከፍተኛ ደንበኞች በገቢ',
+        topCustomersPurchases: '📊 ከፍተኛ ደንበኞች በግዢ',
+        inventoryPredictions: '📦 የክምችት ትንበያ (በሽያጭ ፍጥነት)',
+        allAlerts: '⚠️ ሁሉም በራስ-ሰር ማስጠንቀቂያዎች',
+        userManagement: '👥 የተጠቃሚ አስተዳደር',
+        username: 'የተጠቃሚ ስም',
+        fullName: 'ሙሉ ስም',
+        password: 'የይለፍ ቃል',
+        role: 'ሚና',
+        cashier: 'ካሽየር',
+        manager: 'ማናጀር',
+        admin: 'አስተዳዳሪ',
+        createUser: '➕ ተጠቃሚ ፍጠር',
+        allUsers: '👥 ሁሉም ተጠቃሚዎች',
+        lastLogin: 'የመጨረሻ መግቢያ',
+        activityLogs: '📝 እንቅስቃሴ መዝገቦች',
+        time: 'ጊዜ',
+        user: 'ተጠቃሚ',
+        action: 'እርምጃ',
+        details: 'ዝርዝሮች',
+        emailSettings: '📧 የኢሜይል ቅንብሮች (Resend)',
+        howToSetup: '📖 Resend ኢሜይል እንዴት እንደሚዘጋጅ:',
+        resendApiKey: '🔑 Resend API ቁልፍ',
+        fromEmail: 'ከኢሜይል',
+        fromName: 'ከስም',
+        adminEmail: 'አስተዳዳሪ ኢሜይል (ለማስጠንቀቂያዎች እና ሪፖርቶች)',
+        emailFeatures: '🔔 የኢሜይል ባህሪያት:',
+        enableEmailSystem: 'የኢሜይል ሲስተም አንቃ',
+        enableEmailDesc: 'ዋና ቁልፍ ለሁሉም የኢሜይል ባህሪያት',
+        sendInvoiceEmails: '📝 የኢንቮይስ ኢሜይሎች ላክ',
+        sendInvoiceDesc: 'ከሽያጭ በኋላ ኢንቮይስ ለደንበኛ ላክ',
+        warrantyExpiryAlerts: '⏰ የዋስትና ማብቂያ ማስጠንቀቂያዎች',
+        warrantyExpiryDesc: 'ዋስትና ሲያልቅ አስተዳዳሪን አሳውቅ',
+        dailySalesReport: '📊 ዕለታዊ የሽያጭ ሪፖርት',
+        dailyReportDesc: 'ዕለታዊ ማጠቃለያ ለአስተዳዳሪ በ8 ሰዓት ላክ',
+        welcomeEmail: '🎉 የእንኳን ደህና መጡ ኢሜይል',
+        welcomeEmailDesc: 'ለአዳዲስ ደንበኞች የእንኳን ደህና መጡ ኢሜይል ላክ',
+        saveSettings: '💾 ቅንብሮች አስቀምጥ',
+        sendTestEmail: '🧪 የሙከራ ኢሜይል ላክ',
+        emailLogs: '📬 የኢሜይል መዝገቦች',
+        to: 'ወደ',
+        subject: 'ርዕስ',
+        type: 'ዓይነት',
+        error: 'ስህተት',
+        saleReceipt: '🧾 የሽያጭ ደረሰኝ',
+        print: '🖨️ አትም',
+        pdf: '📄 PDF',
+        whatsapp: '💬 WhatsApp',
+        close: '✕ ዝጋ',
+        editLaptop: '✏️ ላፕቶፕ አርትዕ',
+        newImage: 'አዲስ ምስል (አማራጭ)',
+        saveChanges: '💾 ለውጦች አስቀምጥ',
+        cancel: '✕ ሰርዝ',
+        editExpense: '✏️ ወጪ አርትዕ',
+        save: '💾 አስቀምጥ',
+        currentPassword: 'የአሁኑ የይለፍ ቃል',
+        newPassword: 'አዲስ የይለፍ ቃል',
+        confirmPassword: 'አዲስ የይለፍ ቃል አረጋግጥ',
+        changePasswordBtn: '💾 የይለፍ ቃል ቀይር',
+        editUser: '✏️ ተጠቃሚ አርትዕ',
+        newPasswordOptional: 'አዲስ የይለፍ ቃል (አማራጭ)',
+        active: 'ንቁ',
+        inactive: 'ያልነቁ',
+        noExpenses: 'ምንም ወጪ አልተመዘገበም',
+        noEmails: 'ምንም ኢሜይል አልተላከም',
+        noCustomerData: 'የደንበኛ ውሂብ የለም',
+        noInventoryData: 'የክምችት ውሂብ የለም',
+        allGood: '✅ ሁሉም ጥሩ ነው!',
+        noAlerts: '✅ ማስጠንቀቂያ የለም ሁሉም ሲስተሞች በትክክል እየሰሩ ናቸው!',
+        selectLaptopCustomer: 'እባክዎ ላፕቶፕ እና ደንበኛ ይምረጡ',
+        notEnoughStock: '❌ በቂ ክምችት የለም!',
+        saleCompleted: '✅ ሽያጭ ተጠናቋል!\n🧾 ኢንቮይስ በራስ-ሰር ተፈጥሯል\n📦 ክምችት በራስ-ሰር ተዘምኗል\n🛡️ ዋስትና በራስ-ሰር ተፈጥሯል\n🔔 ማሳሰቢያ በራስ-ሰር ተፈጥሯል\n📧 የኢንቮይስ ኢሜይል ተልኳል (ከተነቃ)',
+        laptopAdded: '✅ ላፕቶፕ ተጨምሯል!',
+        laptopUpdated: '✅ ላፕቶፕ ተዘምኗል!',
+        deleteLaptop: 'ይህን ላፕቶፕ ይሰርዙ?',
+        nameRequired: 'ስም ያስፈልጋል!',
+        customerAdded: '✅ ደንበኛ ተጨምሯል!\n🎉 የእንኳን ደህና መጡ ኢሜይል ተልኳል (ከተነቃ)',
+        usernamePasswordRequired: 'የተጠቃሚ ስም እና የይለፍ ቃል ያስፈልጋል!',
+        userCreated: '✅ ተጠቃሚ ተፈጥሯል!',
+        userUpdated: '✅ ተጠቃሚ ተዘምኗል!',
+        deleteUser: 'ይህን ተጠቃሚ ይሰርዙ?',
+        deleteExpense: 'ይህን ወጪ ይሰርዙ?',
+        expenseUpdated: '✅ ወጪ ተዘምኗል!',
+        categoryAmountRequired: '❌ ምድብ እና መጠን ያስፈልጋል!',
+        expenseAdded: '✅ ወጪ በተሳካ ሁኔታ ተጨምሯል!',
+        allFieldsRequired: '❌ ሁሉም መስኮች ያስፈልጋሉ!',
+        passwordMin6: '❌ የይለፍ ቃል ቢያንስ 6 ፊደላት መሆን አለበት!',
+        passwordsNoMatch: '❌ የይለፍ ቃሎች አይዛመዱም!',
+        enterAdminEmail: '❌ እባክዎ መጀመሪያ አስተዳዳሪ ኢሜይል ያስገቡ!',
+        sendingTestEmail: '⏳ የሙከራ ኢሜይል በመላክ ላይ...',
+        testEmailSent: '✅ የሙከራ ኢሜይል ወደ {to} ተልኳል! የመግቢያ ሳጥንዎን ይመልከቱ።',
+        failedToSend: '❌ የሙከራ ኢሜይል ለመላክ አልተሳካም',
+        emailSettingsSaved: '✅ የኢሜይል ቅንብሮች በተሳካ ሁኔታ ተቀምጠዋል!',
+        failedToSave: '❌ ለማስቀመጥ አልተሳካም',
+        pdfDownloaded: '📄 PDF በተሳካ ሁኔታ ተወርዷል!',
+        emailSystemActive: '✅ የኢሜይል ሲስተም ንቁ',
+        emailSystemDisabled: '❌ የኢሜይል ሲስተም የተሰናከለ',
+        expired: '❌ አልቋል',
+        daysLeft: '⏰ {days} ቀናት ቀርተዋል',
+        activeStatus: '✅ ንቁ',
+        thankYouShopping: 'ከእኛ ጋር ስለገዙ እናመሰግናለን! 🙏',
+        warrantyActivated: 'ዋስትናዎ ተንቃቷል 🛡️',
+        invoiceAuto: 'ኢንቮይስ በራስ-ሰር ተፈጥሯል',
+        inventoryAuto: 'ክምችት በራስ-ሰር ተዘምኗል',
+        warrantyAuto: 'ዋስትና በራስ-ሰር ተፈጥሯል',
+        notificationAuto: 'ማሳሰቢያ በራስ-ሰር ተፈጥሯል',
+        invoiceEmailSent: 'የኢንቮይስ ኢሜይል ተልኳል (ከተነቃ)',
+        failed: 'አልተሳካም',
+        noSalesData: 'ለዚህ ጊዜ የሽያጭ ውሂብ የለም',
+        totalSalesLabel: 'ጠቅላላ ሽያጮች',
+        revenueLabel: 'ገቢ',
+        expensesLabel: 'ወጪዎች',
+        netProfitLabel: 'የተጣራ ትርፍ',
+        profitMargin: 'የትርፍ ህዳግ',
+        unitsSold: 'የተሸጡ አሃዶች',
+        costOfGoods: 'የዕቃዎች ወጪ',
+        operatingExpenses: 'የስራ ወጪዎች',
+        profitAnalysis: '💰 የትርፍ ትንተና (ከወጪዎች ጋር)',
+        revenueByInvoice: 'በኢንቮይስ ገቢ',
+        bestSellers: 'ላቀ ሻጮች (የተሸጡ አሃዶች)',
+        expensesByCategory: 'ወጪዎች በምድብ',
+        salesTrendTitle: 'የሽያጭ አዝማሚያ - የመጨረሻ {days} ቀናት',
+        dailyRevenue: 'ዕለታዊ ገቢ (ETB)',
+        purchases: 'ግዢ(ዎች)',
+        noSalesYet: 'ገና ሽያጭ የለም',
+        daysUntilOut: '{days} ቀናት እስከ ክምችት ማለቅ',
+        urgent: 'አስቸኳይ: {days} ቀናት ብቻ ቀርተዋል!',
+        warning: 'ማስጠንቀቂያ: {days} ቀናት ቀርተዋል',
+        currentStock: 'የአሁን ክምችት',
+        sold: 'የተሸጠ',
+        dailyVelocity: 'ዕለታዊ ፍጥነት',
+        trendUp: '📈 አዝማሚያ: +{change}% ከቀዳሚ ጊዜ',
+        trendDown: '📉 አዝማሚያ: {change}% ከቀዳሚ ጊዜ',
+        trendNoChange: '➡️ አዝማሚያ: ለውጥ የለም',
+        noNotificationsYet: '🔔 ማሳሰቢያ የለም',
+        markAllReadSuccess: 'ሁሉም ተነብቧል ተደርገዋል',
+        clearReadSuccess: 'የተነበቡት ተሰርዘዋል',
+        deleteSuccess: 'ተሰርዟል',
+        pdfExported: '📥 PDF በተሳካ ሁኔታ ወደ ውጭ ተልኳል!',
+        salesReport: 'Laptop Shop POS - የሽያጭ ሪፖርት',
+        period: 'ጊዜ',
+        generated: 'የተፈጠረ',
+        totalSalesReport: 'ጠቅላላ ሽያጮች',
+        totalRevenueReport: 'ጠቅላላ ገቢ',
+        totalCostReport: 'ጠቅላላ ወጪ',
+        profitReport: 'ትርፍ',
+        invoiceCustomerLaptop: 'ኢንቮይስ | ደንበኛ | ላፕቶፕ | ብዛት | ጠቅላላ',
+        langAmharic: '🇪🇹 አማርኛ',
+        langEnglish: '🇬🇧 English',
+        never: 'ፈጽሞ',
+        lowStockAlert: '⚠️ ዝቅተኛ ክምችት: {brand} {model} - {qty} ብቻ ቀርቷል! እንደገና ማዘዝ ይመከራል።',
+        expiredWarranty: '❌ አልቋል: ዋስትና ለ {customer} - {laptop}',
+        expiringSoon: '⏰ በቅርቡ ያልቀው: {customer} - {laptop} (ያልቀው: {date})',
+        highExpense: '💰 ከፍተኛ ወጪ: {category} - {amount} ETB ({description})',
+        noDescription: 'መግለጫ የለም',
+        allSystemsNormal: '✅ ማስጠንቀቂያ የለም ሁሉም ሲስተሞች በትክክል እየሰሩ ናቸው!',
+        allGoodShort: '✅ ሁሉም ጥሩ ነው!'
+    },
+    en: {
+        changePassword: '🔐 Change Password',
+        logout: 'Logout',
+        notifications: '🔔 Notifications',
+        markAllRead: '✓ Mark All Read',
+        clearRead: '🗑️ Clear Read',
+        loadingNotifications: 'Loading notifications...',
+        noNotifications: '🔔 No notifications yet',
+        tabDashboard: '📊 Dashboard',
+        tabInventory: '📦 Inventory',
+        tabSales: '💰 Sales',
+        tabCustomers: '👥 Customers',
+        tabWarranty: '🛡️ Warranty',
+        tabExpenses: '💸 Expenses',
+        tabReports: '📈 Reports',
+        tabAnalytics: '📊 Analytics',
+        tabAlerts: '⚠️ Alerts',
+        tabUsers: '👥 Users',
+        tabActivity: '📝 Activity Logs',
+        tabEmailSettings: '📧 Email Settings',
+        tabEmailLogs: '📬 Email Logs',
+        totalLaptops: 'Total Laptops',
+        totalSales: 'Total Sales',
+        revenue: 'Revenue (ETB)',
+        expenses: 'Expenses (ETB)',
+        netProfit: 'Net Profit (ETB)',
+        lowStock: 'Low Stock',
+        expiringWarranty: 'Expiring Warranty',
+        recentAlerts: '🔔 Recent Alerts',
+        addNewLaptop: '➕ Add New Laptop',
+        brand: 'Brand',
+        model: 'Model',
+        price: 'Price (ETB)',
+        quantity: 'Quantity',
+        warranty: 'Warranty (years)',
+        costPrice: 'Cost Price (ETB)',
+        image: 'Image',
+        addLaptop: 'Add Laptop',
+        laptopInventory: '📦 Laptop Inventory',
+        actions: 'Actions',
+        newSale: '💰 New Sale (POS)',
+        customer: 'Customer',
+        laptop: 'Laptop',
+        paymentMethod: 'Payment Method',
+        cash: 'Cash',
+        telebirr: 'Telebirr',
+        bankTransfer: 'Bank Transfer',
+        chapa: 'Chapa',
+        completeSale: 'Complete Sale',
+        recentSales: '🧾 Recent Sales',
+        invoice: 'Invoice',
+        qty: 'Qty',
+        total: 'Total',
+        date: 'Date',
+        receipt: 'Receipt',
+        addCustomer: '➕ Add Customer',
+        name: 'Name',
+        phone: 'Phone',
+        email: 'Email',
+        addCustomerBtn: 'Add Customer',
+        customers: '👥 Customers',
+        warrantyTracking: '🛡️ Warranty Tracking (Auto-Expiry Alerts)',
+        serial: 'Serial',
+        expires: 'Expires',
+        status: 'Status',
+        expenseSummary: '💰 Expense Summary (This Month)',
+        addNewExpense: '➕ Add New Expense',
+        category: 'Category',
+        amount: 'Amount (ETB)',
+        description: 'Description',
+        receiptImage: '📎 Receipt Image (optional)',
+        addExpense: '💾 Add Expense',
+        allExpenses: '📋 All Expenses',
+        allCategories: 'All Categories',
+        allTime: 'All Time',
+        thisMonth: 'This Month',
+        lastMonth: 'Last Month',
+        advancedReports: '📈 Advanced Reports',
+        daily: 'Daily',
+        weekly: 'Weekly',
+        monthly: 'Monthly',
+        exportPDF: '📥 Export PDF',
+        advancedAnalytics: '📊 Advanced Analytics Dashboard',
+        last7Days: 'Last 7 Days',
+        last30Days: 'Last 30 Days',
+        last90Days: 'Last 90 Days',
+        lastYear: 'Last Year',
+        currentPeriod: '📅 Current Period',
+        previousPeriod: '📅 Previous Period',
+        revenueForecast: '💰 Revenue Forecast (Next 30 Days)',
+        salesForecast: '📦 Sales Forecast (Next 30 Days)',
+        trendCalculating: '📈 Trend: Calculating...',
+        salesTrend: '📈 Sales Trend Over Time',
+        topCustomersRevenue: '🏆 Top Customers by Revenue',
+        topCustomersPurchases: '📊 Top Customers by Purchases',
+        inventoryPredictions: '📦 Inventory Predictions (Based on Sales Velocity)',
+        allAlerts: '⚠️ All Automated Alerts',
+        userManagement: '👥 User Management',
+        username: 'Username',
+        fullName: 'Full Name',
+        password: 'Password',
+        role: 'Role',
+        cashier: 'Cashier',
+        manager: 'Manager',
+        admin: 'Admin',
+        createUser: '➕ Create User',
+        allUsers: '👥 All Users',
+        lastLogin: 'Last Login',
+        activityLogs: '📝 Activity Logs',
+        time: 'Time',
+        user: 'User',
+        action: 'Action',
+        details: 'Details',
+        emailSettings: '📧 Email Settings (Resend)',
+        howToSetup: '📖 How to Setup Resend Email:',
+        resendApiKey: '🔑 Resend API Key',
+        fromEmail: 'From Email',
+        fromName: 'From Name',
+        adminEmail: 'Admin Email (for alerts & reports)',
+        emailFeatures: '🔔 Email Features:',
+        enableEmailSystem: 'Enable Email System',
+        enableEmailDesc: 'Master switch for all email features',
+        sendInvoiceEmails: '📝 Send Invoice Emails',
+        sendInvoiceDesc: 'Send invoice to customer after sale',
+        warrantyExpiryAlerts: '⏰ Warranty Expiry Alerts',
+        warrantyExpiryDesc: 'Notify admin when warranty expires soon',
+        dailySalesReport: '📊 Daily Sales Report',
+        dailyReportDesc: 'Send daily summary to admin at 8 AM',
+        welcomeEmail: '🎉 Welcome Email',
+        welcomeEmailDesc: 'Send welcome email to new customers',
+        saveSettings: '💾 Save Settings',
+        sendTestEmail: '🧪 Send Test Email',
+        emailLogs: '📬 Email Logs',
+        to: 'To',
+        subject: 'Subject',
+        type: 'Type',
+        error: 'Error',
+        saleReceipt: '🧾 Sale Receipt',
+        print: '🖨️ Print',
+        pdf: '📄 PDF',
+        whatsapp: '💬 WhatsApp',
+        close: '✕ Close',
+        editLaptop: '✏️ Edit Laptop',
+        newImage: 'New Image (optional)',
+        saveChanges: '💾 Save Changes',
+        cancel: '✕ Cancel',
+        editExpense: '✏️ Edit Expense',
+        save: '💾 Save',
+        currentPassword: 'Current Password',
+        newPassword: 'New Password',
+        confirmPassword: 'Confirm New Password',
+        changePasswordBtn: '💾 Change Password',
+        editUser: '✏️ Edit User',
+        newPasswordOptional: 'New Password (optional)',
+        active: 'Active',
+        inactive: 'Inactive',
+        noExpenses: 'No expenses recorded yet',
+        noEmails: 'No emails sent yet',
+        noCustomerData: 'No customer data yet',
+        noInventoryData: 'No inventory data',
+        allGood: '✅ All good!',
+        noAlerts: '✅ No alerts. All systems normal!',
+        selectLaptopCustomer: 'Please select laptop and customer',
+        notEnoughStock: '❌ Not enough stock!',
+        saleCompleted: '✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created\n🔔 Notification auto-created\n📧 Invoice email sent (if enabled)',
+        laptopAdded: '✅ Laptop added!',
+        laptopUpdated: '✅ Laptop updated!',
+        deleteLaptop: 'Delete this laptop?',
+        nameRequired: 'Name required!',
+        customerAdded: '✅ Customer added!\n🎉 Welcome email sent (if enabled)',
+        usernamePasswordRequired: 'Username and password required!',
+        userCreated: '✅ User created!',
+        userUpdated: '✅ User updated!',
+        deleteUser: 'Delete this user?',
+        deleteExpense: 'Delete this expense?',
+        expenseUpdated: '✅ Expense updated!',
+        categoryAmountRequired: '❌ Category and amount required!',
+        expenseAdded: '✅ Expense added successfully!',
+        allFieldsRequired: '❌ All fields required!',
+        passwordMin6: '❌ Password must be at least 6 characters!',
+        passwordsNoMatch: '❌ Passwords do not match!',
+        enterAdminEmail: '❌ Please enter Admin Email first!',
+        sendingTestEmail: '⏳ Sending test email...',
+        testEmailSent: '✅ Test email sent to {to}! Check your inbox.',
+        failedToSend: '❌ Failed to send test email',
+        emailSettingsSaved: '✅ Email settings saved successfully!',
+        failedToSave: '❌ Failed to save',
+        pdfDownloaded: '📄 PDF downloaded successfully!',
+        emailSystemActive: '✅ Email System Active',
+        emailSystemDisabled: '❌ Email System Disabled',
+        expired: '❌ EXPIRED',
+        daysLeft: '⏰ {days} days left',
+        activeStatus: '✅ Active',
+        thankYouShopping: 'Thank you for shopping with us! 🙏',
+        warrantyActivated: 'Your warranty has been activated 🛡️',
+        invoiceAuto: 'Invoice auto-generated',
+        inventoryAuto: 'Inventory auto-updated',
+        warrantyAuto: 'Warranty auto-created',
+        notificationAuto: 'Notification auto-created',
+        invoiceEmailSent: 'Invoice email sent (if enabled)',
+        failed: 'Failed',
+        noSalesData: 'No sales data for this period',
+        totalSalesLabel: 'Total Sales',
+        revenueLabel: 'Revenue',
+        expensesLabel: 'Expenses',
+        netProfitLabel: 'Net Profit',
+        profitMargin: 'Profit Margin',
+        unitsSold: 'Units Sold',
+        costOfGoods: 'Cost of Goods',
+        operatingExpenses: 'Operating Expenses',
+        profitAnalysis: '💰 Profit Analysis (with Expenses)',
+        revenueByInvoice: 'Revenue by Invoice',
+        bestSellers: 'Best Sellers (Units Sold)',
+        expensesByCategory: 'Expenses by Category',
+        salesTrendTitle: 'Sales Trend - Last {days} Days',
+        dailyRevenue: 'Daily Revenue (ETB)',
+        purchases: 'purchase(s)',
+        noSalesYet: 'No sales yet',
+        daysUntilOut: '{days} days until out of stock',
+        urgent: 'URGENT: Only {days} days left!',
+        warning: 'Warning: {days} days left',
+        currentStock: 'Current stock',
+        sold: 'Sold',
+        dailyVelocity: 'Daily velocity',
+        trendUp: '📈 Trend: +{change}% vs previous period',
+        trendDown: '📉 Trend: {change}% vs previous period',
+        trendNoChange: '➡️ Trend: No change',
+        noNotificationsYet: '🔔 No notifications yet',
+        markAllReadSuccess: 'All marked as read',
+        clearReadSuccess: 'Read notifications cleared',
+        deleteSuccess: 'Deleted',
+        pdfExported: '📥 PDF exported successfully!',
+        salesReport: 'Laptop Shop POS - Sales Report',
+        period: 'Period',
+        generated: 'Generated',
+        totalSalesReport: 'Total Sales',
+        totalRevenueReport: 'Total Revenue',
+        totalCostReport: 'Total Cost',
+        profitReport: 'Profit',
+        invoiceCustomerLaptop: 'Invoice | Customer | Laptop | Qty | Total',
+        langAmharic: '🇪🇹 አማርኛ',
+        langEnglish: '🇬🇧 English',
+        never: 'Never',
+        lowStockAlert: '⚠️ LOW STOCK: {brand} {model} - Only {qty} left! Reorder suggested.',
+        expiredWarranty: '❌ EXPIRED: Warranty for {customer} - {laptop}',
+        expiringSoon: '⏰ EXPIRING SOON: {customer} - {laptop} (Expires: {date})',
+        highExpense: '💰 HIGH EXPENSE: {category} - {amount} ETB ({description})',
+        noDescription: 'No description',
+        allSystemsNormal: '✅ No alerts. All systems normal!',
+        allGoodShort: '✅ All good!'
+    }
+};
+
+function t(key, params = {}) {
+    let text = translations[currentLang][key] || translations['en'][key] || key;
+    Object.keys(params).forEach(param => {
+        text = text.replace('{' + param + '}', params[param]);
+    });
+    return text;
+}
+
+function applyTranslations() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (translations[currentLang][key]) {
+            el.textContent = translations[currentLang][key];
+        }
+    });
+    
+    const langFlag = document.getElementById('langFlag');
+    const langText = document.getElementById('langText');
+    if (currentLang === 'am') {
+        langFlag.textContent = '🇬🇧';
+        langText.textContent = 'English';
+    } else {
+        langFlag.textContent = '🇪🇹';
+        langText.textContent = 'አማርኛ';
+    }
+    
+    document.documentElement.lang = currentLang === 'am' ? 'am' : 'en';
+}
+
+function toggleLanguage() {
+    currentLang = currentLang === 'am' ? 'en' : 'am';
+    localStorage.setItem('pos_lang', currentLang);
+    applyTranslations();
+    renderAll();
+}
 
 function getAuthHeaders() {
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
@@ -754,7 +1306,7 @@ async function loadNotifications() {
 
 function renderNotifications() {
     const list = document.getElementById('notificationList');
-    if (notifications.length === 0) { list.innerHTML = '<div class="notification-empty">🔔 No notifications yet</div>'; return; }
+    if (notifications.length === 0) { list.innerHTML = '<div class="notification-empty">' + t('noNotifications') + '</div>'; return; }
     list.innerHTML = notifications.map(n => {
         const time = new Date(n.createdAt).toLocaleString();
         const icon = n.icon || '🔔';
@@ -831,18 +1383,18 @@ function renderStats() {
 
 function renderAlerts() {
     const alerts = [];
-    laptops.filter(l => l.quantity < 5).forEach(l => alerts.push({ type: 'danger', msg: `⚠️ LOW STOCK: ${l.brand} ${l.model} - Only ${l.quantity} left! Reorder suggested.` }));
+    laptops.filter(l => l.quantity < 5).forEach(l => alerts.push({ type: 'danger', msg: t('lowStockAlert', { brand: l.brand, model: l.model, qty: l.quantity }) }));
     warranties.forEach(w => { const d = new Date(w.expiresAt); const now = new Date(); const diff = d - now;
-        if (diff < 0) alerts.push({ type: 'danger', msg: `❌ EXPIRED: Warranty for ${w.customerName} - ${w.laptopModel}` });
-        else if (diff < 30 * 24 * 3600 * 1000) alerts.push({ type: 'warning', msg: `⏰ EXPIRING SOON: ${w.customerName} - ${w.laptopModel} (Expires: ${d.toLocaleDateString()})` }); });
+        if (diff < 0) alerts.push({ type: 'danger', msg: t('expiredWarranty', { customer: w.customerName, laptop: w.laptopModel }) });
+        else if (diff < 30 * 24 * 3600 * 1000) alerts.push({ type: 'warning', msg: t('expiringSoon', { customer: w.customerName, laptop: w.laptopModel, date: d.toLocaleDateString() }) }); });
     
     expenses.filter(e => e.amount > 50000).forEach(e => {
-        alerts.push({ type: 'warning', msg: `💰 HIGH EXPENSE: ${e.category} - ${e.amount.toLocaleString()} ETB (${e.description || 'No description'})` });
+        alerts.push({ type: 'warning', msg: t('highExpense', { category: e.category, amount: e.amount.toLocaleString(), description: e.description || t('noDescription') }) });
     });
     
-    const html = alerts.length ? alerts.map(a => `<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('') : '<div class="alert-box alert-info">✅ No alerts. All systems normal!</div>';
+    const html = alerts.length ? alerts.map(a => `<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('') : '<div class="alert-box alert-info">' + t('allSystemsNormal') + '</div>';
     document.getElementById('allAlerts').innerHTML = html;
-    document.getElementById('recentAlerts').innerHTML = alerts.slice(0, 3).map(a => `<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('') || '<div class="alert-box alert-info">✅ All good!</div>';
+    document.getElementById('recentAlerts').innerHTML = alerts.slice(0, 3).map(a => `<div class="alert-box alert-${a.type}">${a.msg}</div>`).join('') || '<div class="alert-box alert-info">' + t('allGoodShort') + '</div>';
 }
 
 function renderLaptops() {
@@ -850,14 +1402,13 @@ function renderLaptops() {
         <td>${l.image ? `<img src="${l.image}" class="laptop-thumb">` : '💻'}</td>
         <td>${l.brand}</td><td>${l.model}</td><td>${l.price} ETB</td><td>${l.quantity}</td><td>${l.warranty} yrs</td>
         <td>
-            <button class="btn btn-warning btn-sm" onclick="openEdit('${l._id}')">✏️ Edit</button>
+            <button class="btn btn-warning btn-sm" onclick="openEdit('${l._id}')">✏️ ${t('editLaptop').replace('✏️ ', '')}</button>
             <button class="btn btn-danger btn-sm" onclick="deleteLaptop('${l._id}')">🗑️</button>
         </td>
     </tr>`).join('');
     document.getElementById('saleLaptop').innerHTML = laptops.filter(l => l.quantity > 0).map(l => `<option value="${l._id}">${l.brand} ${l.model} (${l.quantity} left) - ${l.price} ETB</option>`).join('');
 }
 
-// 🆕 UPDATED: renderSales with Receipt button
 function renderSales() {
     document.getElementById('salesTable').innerHTML = sales.slice(-10).reverse().map(s => `<tr>
         <td>${s.invoiceNo}</td>
@@ -866,7 +1417,7 @@ function renderSales() {
         <td>${s.quantity}</td>
         <td>${s.total} ETB</td>
         <td>${new Date(s.date).toLocaleDateString()}</td>
-        <td><button class="btn btn-info btn-sm" onclick="showReceipt('${s._id}')">🧾 Receipt</button></td>
+        <td><button class="btn btn-info btn-sm" onclick="showReceipt('${s._id}')">🧾 ${t('receipt')}</button></td>
     </tr>`).join('');
 }
 
@@ -877,7 +1428,7 @@ function renderCustomers() {
 
 function renderWarranties() {
     const now = new Date();
-    document.getElementById('warrantyTable').innerHTML = warranties.map(w => { const d = new Date(w.expiresAt); const days = Math.ceil((d - now) / 86400000); const status = days < 0 ? '<span style="color:#e74c3c">❌ EXPIRED</span>' : days < 30 ? `<span style="color:#f39c12">⏰ ${days} days left</span>` : '<span style="color:#27ae60">✅ Active</span>';
+    document.getElementById('warrantyTable').innerHTML = warranties.map(w => { const d = new Date(w.expiresAt); const days = Math.ceil((d - now) / 86400000); const status = days < 0 ? '<span style="color:#e74c3c">' + t('expired') + '</span>' : days < 30 ? `<span style="color:#f39c12">${t('daysLeft', { days: days })}</span>` : '<span style="color:#27ae60">' + t('activeStatus') + '</span>';
         return `<tr><td>${w.customerName}</td><td>${w.laptopModel}</td><td>${w.serial}</td><td>${d.toLocaleDateString()}</td><td>${status}</td></tr>`; }).join('');
 }
 
@@ -907,10 +1458,10 @@ async function loadExpenseSummary() {
         const summary = await (await fetch(API + '/expenses/summary?month=' + month, { headers: getAuthHeaders() })).json();
         
         document.getElementById('expenseSummary').innerHTML = `
-            <div class="expense-summary-card"><h3>💰 Total Revenue</h3><div class="value">${summary.totalRevenue.toLocaleString()} ETB</div></div>
-            <div class="expense-summary-card" style="background:linear-gradient(135deg,#e74c3c,#c0392b)"><h3>💸 Total Expenses</h3><div class="value">${summary.totalExpenses.toLocaleString()} ETB</div></div>
-            <div class="expense-summary-card green"><h3>✅ Net Profit</h3><div class="value">${summary.netProfit.toLocaleString()} ETB</div></div>
-            <div class="expense-summary-card blue"><h3>📊 Profit Margin</h3><div class="value">${summary.profitMargin}%</div></div>
+            <div class="expense-summary-card"><h3>💰 ${t('revenueLabel')}</h3><div class="value">${summary.totalRevenue.toLocaleString()} ETB</div></div>
+            <div class="expense-summary-card" style="background:linear-gradient(135deg,#e74c3c,#c0392b)"><h3>💸 ${t('expensesLabel')}</h3><div class="value">${summary.totalExpenses.toLocaleString()} ETB</div></div>
+            <div class="expense-summary-card green"><h3>✅ ${t('netProfitLabel')}</h3><div class="value">${summary.netProfit.toLocaleString()} ETB</div></div>
+            <div class="expense-summary-card blue"><h3>📊 ${t('profitMargin')}</h3><div class="value">${summary.profitMargin}%</div></div>
         `;
     } catch (e) { console.error(e); }
 }
@@ -929,7 +1480,7 @@ function renderExpenses() {
                 <button class="btn btn-danger btn-sm" onclick="deleteExpense('${e._id}')">🗑️</button>
             </td>
         </tr>`;
-    }).join('') : '<tr><td colspan="5" style="text-align:center;color:#999;padding:20px">No expenses recorded yet</td></tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:center;color:#999;padding:20px">' + t('noExpenses') + '</td></tr>';
 }
 
 async function addExpense() {
@@ -940,7 +1491,7 @@ async function addExpense() {
     const receipt = document.getElementById('expReceipt').files[0];
     
     if (!category || !amount) {
-        showExpenseMsg('❌ Category and amount required!', 'error');
+        showExpenseMsg(t('categoryAmountRequired'), 'error');
         return;
     }
     
@@ -953,7 +1504,7 @@ async function addExpense() {
     
     const res = await fetch(API + '/expenses', { method: 'POST', headers: getAuthHeaders(), body: fd });
     if (res.ok) {
-        showExpenseMsg('✅ Expense added successfully!', 'success');
+        showExpenseMsg(t('expenseAdded'), 'success');
         document.getElementById('expDate').value = '';
         document.getElementById('expAmount').value = '';
         document.getElementById('expDescription').value = '';
@@ -963,7 +1514,7 @@ async function addExpense() {
         loadAll();
     } else {
         const data = await res.json();
-        showExpenseMsg('❌ ' + (data.error || 'Failed'), 'error');
+        showExpenseMsg('❌ ' + (data.error || t('failed')), 'error');
     }
 }
 
@@ -999,19 +1550,19 @@ async function saveEditExpense() {
     
     const res = await fetch(API + '/expenses/' + id, { method: 'PUT', headers: getAuthHeaders(), body: fd });
     if (res.ok) {
-        alert('✅ Expense updated!');
+        alert(t('expenseUpdated'));
         closeEditExpense();
         loadExpenses();
         loadExpenseSummary();
         loadAll();
     } else {
         const data = await res.json();
-        alert('❌ ' + (data.error || 'Failed'));
+        alert('❌ ' + (data.error || t('failed')));
     }
 }
 
 async function deleteExpense(id) {
-    if (!confirm('Delete this expense?')) return;
+    if (!confirm(t('deleteExpense'))) return;
     const res = await fetch(API + '/expenses/' + id, { method: 'DELETE', headers: getAuthHeaders() });
     if (res.ok) {
         loadExpenses();
@@ -1019,7 +1570,7 @@ async function deleteExpense(id) {
         loadAll();
     } else {
         const data = await res.json();
-        alert('❌ ' + (data.error || 'Failed'));
+        alert('❌ ' + (data.error || t('failed')));
     }
 }
 
@@ -1040,37 +1591,37 @@ function generateReport() {
     const profitMargin = totalRevenue > 0 ? ((profit / totalRevenue) * 100).toFixed(1) : 0;
 
     document.getElementById('reportStats').innerHTML = `
-        <div class="report-card"><h3>📊 Total Sales</h3><div class="value">${filtered.length}</div></div>
-        <div class="report-card"><h3>💰 Revenue</h3><div class="value">${totalRevenue.toLocaleString()} ETB</div></div>
-        <div class="report-card red"><h3>💸 Expenses</h3><div class="value">${totalExpenses.toLocaleString()} ETB</div></div>
-        <div class="report-card green"><h3>💵 Net Profit</h3><div class="value">${profit.toLocaleString()} ETB</div></div>
-        <div class="report-card ${profit >= 0 ? 'green' : 'red'}"><h3>📈 Profit Margin</h3><div class="value">${profitMargin}%</div></div>
-        <div class="report-card orange"><h3>📦 Units Sold</h3><div class="value">${totalUnits}</div></div>`;
+        <div class="report-card"><h3>📊 ${t('totalSalesLabel')}</h3><div class="value">${filtered.length}</div></div>
+        <div class="report-card"><h3>💰 ${t('revenueLabel')}</h3><div class="value">${totalRevenue.toLocaleString()} ETB</div></div>
+        <div class="report-card red"><h3>💸 ${t('expensesLabel')}</h3><div class="value">${totalExpenses.toLocaleString()} ETB</div></div>
+        <div class="report-card green"><h3>💵 ${t('netProfitLabel')}</h3><div class="value">${profit.toLocaleString()} ETB</div></div>
+        <div class="report-card ${profit >= 0 ? 'green' : 'red'}"><h3>📈 ${t('profitMargin')}</h3><div class="value">${profitMargin}%</div></div>
+        <div class="report-card orange"><h3>📦 ${t('unitsSold')}</h3><div class="value">${totalUnits}</div></div>`;
 
     const ctx1 = document.getElementById('revenueChart').getContext('2d');
     if (revenueChart) revenueChart.destroy();
-    revenueChart = new Chart(ctx1, { type: 'bar', data: { labels: filtered.map(s => s.invoiceNo), datasets: [{ label: 'Revenue (ETB)', data: filtered.map(s => s.total), backgroundColor: '#667eea' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Revenue by Invoice' } }, scales: { y: { beginAtZero: true } } } });
+    revenueChart = new Chart(ctx1, { type: 'bar', data: { labels: filtered.map(s => s.invoiceNo), datasets: [{ label: t('revenue') , data: filtered.map(s => s.total), backgroundColor: '#667eea' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: t('revenueByInvoice') } }, scales: { y: { beginAtZero: true } } } });
 
     const top = {};
     filtered.forEach(s => { const k = s.laptopBrand + ' ' + s.laptopModel; top[k] = (top[k] || 0) + s.quantity; });
     const sorted = Object.entries(top).sort((a, b) => b[1] - a[1]);
     const ctx2 = document.getElementById('bestSellerChart').getContext('2d');
     if (bestSellerChart) bestSellerChart.destroy();
-    bestSellerChart = new Chart(ctx2, { type: 'doughnut', data: { labels: sorted.map(x => x[0]), datasets: [{ data: sorted.map(x => x[1]), backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#27ae60', '#f39c12', '#e74c3c'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Best Sellers (Units Sold)' } } } });
+    bestSellerChart = new Chart(ctx2, { type: 'doughnut', data: { labels: sorted.map(x => x[0]), datasets: [{ data: sorted.map(x => x[1]), backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#27ae60', '#f39c12', '#e74c3c'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: t('bestSellers') } } } });
 
     const expByCategory = {};
     filteredExpenses.forEach(e => { expByCategory[e.category] = (expByCategory[e.category] || 0) + e.amount; });
     const ctx3 = document.getElementById('expenseChart').getContext('2d');
     if (expenseChart) expenseChart.destroy();
-    expenseChart = new Chart(ctx3, { type: 'pie', data: { labels: Object.keys(expByCategory), datasets: [{ data: Object.values(expByCategory), backgroundColor: ['#e74c3c', '#f39c12', '#27ae60', '#3498db', '#9b59b6', '#1abc9c', '#e67e22', '#95a5a6'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Expenses by Category' } } } });
+    expenseChart = new Chart(ctx3, { type: 'pie', data: { labels: Object.keys(expByCategory), datasets: [{ data: Object.values(expByCategory), backgroundColor: ['#e74c3c', '#f39c12', '#27ae60', '#3498db', '#9b59b6', '#1abc9c', '#e67e22', '#95a5a6'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: t('expensesByCategory') } } } });
 
-    document.getElementById('profitTable').innerHTML = `<div class="panel" style="margin-top:20px"><h2>💰 Profit Analysis (with Expenses)</h2>
-        <table><thead><tr><th>Item</th><th>Amount</th></tr></thead>
+    document.getElementById('profitTable').innerHTML = `<div class="panel" style="margin-top:20px"><h2>${t('profitAnalysis')}</h2>
+        <table><thead><tr><th>${t('item') || 'Item'}</th><th>${t('amount')}</th></tr></thead>
         <tbody>
-            <tr><td>💰 Total Revenue</td><td style="color:#27ae60;font-weight:bold">${totalRevenue.toLocaleString()} ETB</td></tr>
-            <tr><td>📦 Cost of Goods</td><td style="color:#e74c3c">-${totalCost.toLocaleString()} ETB</td></tr>
-            <tr><td>💸 Operating Expenses</td><td style="color:#e74c3c">-${totalExpenses.toLocaleString()} ETB</td></tr>
-            <tr style="background:#f0f0f0"><td><strong>✅ Net Profit</strong></td><td style="color:${profit >= 0 ? '#27ae60' : '#e74c3c'};font-weight:bold;font-size:1.1em">${profit.toLocaleString()} ETB</td></tr>
+            <tr><td>💰 ${t('revenueLabel')}</td><td style="color:#27ae60;font-weight:bold">${totalRevenue.toLocaleString()} ETB</td></tr>
+            <tr><td>📦 ${t('costOfGoods')}</td><td style="color:#e74c3c">-${totalCost.toLocaleString()} ETB</td></tr>
+            <tr><td>💸 ${t('operatingExpenses')}</td><td style="color:#e74c3c">-${totalExpenses.toLocaleString()} ETB</td></tr>
+            <tr style="background:#f0f0f0"><td><strong>✅ ${t('netProfitLabel')}</strong></td><td style="color:${profit >= 0 ? '#27ae60' : '#e74c3c'};font-weight:bold;font-size:1.1em">${profit.toLocaleString()} ETB</td></tr>
         </tbody></table></div>`;
 }
 
@@ -1105,14 +1656,14 @@ function generateAnalytics() {
     const salesChange = previousSalesCount > 0 ? ((currentSalesCount - previousSalesCount) / previousSalesCount * 100).toFixed(1) : 0;
     
     const revenueTrendEl = document.getElementById('revenueTrend');
-    if (revenueChange > 0) revenueTrendEl.innerHTML = `📈 Trend: +${revenueChange}% vs previous period`;
-    else if (revenueChange < 0) revenueTrendEl.innerHTML = `📉 Trend: ${revenueChange}% vs previous period`;
-    else revenueTrendEl.innerHTML = `➡️ Trend: No change`;
+    if (revenueChange > 0) revenueTrendEl.innerHTML = t('trendUp', { change: revenueChange });
+    else if (revenueChange < 0) revenueTrendEl.innerHTML = t('trendDown', { change: revenueChange });
+    else revenueTrendEl.innerHTML = t('trendNoChange');
     
     const salesTrendEl = document.getElementById('salesTrend');
-    if (salesChange > 0) salesTrendEl.innerHTML = `📈 Trend: +${salesChange}% vs previous period`;
-    else if (salesChange < 0) salesTrendEl.innerHTML = `📉 Trend: ${salesChange}% vs previous period`;
-    else salesTrendEl.innerHTML = `➡️ Trend: No change`;
+    if (salesChange > 0) salesTrendEl.innerHTML = t('trendUp', { change: salesChange });
+    else if (salesChange < 0) salesTrendEl.innerHTML = t('trendDown', { change: salesChange });
+    else salesTrendEl.innerHTML = t('trendNoChange');
     
     const dailyData = {};
     currentSales.forEach(s => {
@@ -1128,7 +1679,7 @@ function generateAnalytics() {
         data: {
             labels: sortedDates,
             datasets: [{
-                label: 'Daily Revenue (ETB)',
+                label: t('dailyRevenue'),
                 data: sortedDates.map(d => dailyData[d]),
                 borderColor: '#667eea',
                 backgroundColor: 'rgba(102, 126, 234, 0.1)',
@@ -1139,7 +1690,7 @@ function generateAnalytics() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { title: { display: true, text: `Sales Trend - Last ${days} Days` } },
+            plugins: { title: { display: true, text: t('salesTrendTitle', { days: days }) } },
             scales: { y: { beginAtZero: true } }
         }
     });
@@ -1160,22 +1711,22 @@ function generateAnalytics() {
             <div class="rank-number rank-${i + 1}">${i + 1}</div>
             <div class="customer-info">
                 <div class="customer-name">${name}</div>
-                <div class="customer-stats">${customerPurchases[name]} purchase(s)</div>
+                <div class="customer-stats">${customerPurchases[name]} ${t('purchases')}</div>
             </div>
             <div class="customer-amount">${amount.toLocaleString()} ETB</div>
         </div>
-    `).join('') : '<div style="text-align:center;color:#999;padding:20px">No customer data yet</div>';
+    `).join('') : '<div style="text-align:center;color:#999;padding:20px">' + t('noCustomerData') + '</div>';
     
     document.getElementById('topCustomersByPurchases').innerHTML = topByPurchases.length ? topByPurchases.map(([name, count], i) => `
         <div class="customer-rank">
             <div class="rank-number rank-${i + 1}">${i + 1}</div>
             <div class="customer-info">
                 <div class="customer-name">${name}</div>
-                <div class="customer-stats">${count} purchase(s)</div>
+                <div class="customer-stats">${count} ${t('purchases')}</div>
             </div>
             <div class="customer-amount">${customerRevenue[name].toLocaleString()} ETB</div>
         </div>
-    `).join('') : '<div style="text-align:center;color:#999;padding:20px">No customer data yet</div>';
+    `).join('') : '<div style="text-align:center;color:#999;padding:20px">' + t('noCustomerData') + '</div>';
     
     const laptopSales = {};
     currentSales.forEach(s => {
@@ -1191,10 +1742,10 @@ function generateAnalytics() {
         
         let status = 'good';
         let icon = '✅';
-        let message = daysUntilOut === Infinity ? 'No sales yet' : `${Math.round(daysUntilOut)} days until out of stock`;
+        let message = daysUntilOut === Infinity ? t('noSalesYet') : t('daysUntilOut', { days: Math.round(daysUntilOut) });
         
-        if (daysUntilOut < 7) { status = 'urgent'; icon = '🚨'; message = `URGENT: Only ${Math.round(daysUntilOut)} days left!`; }
-        else if (daysUntilOut < 30) { status = 'warning'; icon = '⚠️'; message = `Warning: ${Math.round(daysUntilOut)} days left`; }
+        if (daysUntilOut < 7) { status = 'urgent'; icon = '🚨'; message = t('urgent', { days: Math.round(daysUntilOut) }); }
+        else if (daysUntilOut < 30) { status = 'warning'; icon = '⚠️'; message = t('warning', { days: Math.round(daysUntilOut) }); }
         
         return { name, quantity: l.quantity, sold, dailyVelocity: dailyVelocity.toFixed(2), daysUntilOut, status, icon, message };
     }).sort((a, b) => a.daysUntilOut - b.daysUntilOut);
@@ -1204,19 +1755,19 @@ function generateAnalytics() {
             <div class="prediction-icon">${p.icon}</div>
             <div class="prediction-info">
                 <div class="prediction-name">${p.name}</div>
-                <div class="prediction-detail">${p.message} • Current stock: ${p.quantity} • Sold: ${p.sold} • Daily velocity: ${p.dailyVelocity}</div>
+                <div class="prediction-detail">${p.message} • ${t('currentStock')}: ${p.quantity} • ${t('sold')}: ${p.sold} • ${t('dailyVelocity')}: ${p.dailyVelocity}</div>
             </div>
         </div>
-    `).join('') : '<div style="text-align:center;color:#999;padding:20px">No inventory data</div>';
+    `).join('') : '<div style="text-align:center;color:#999;padding:20px">' + t('noInventoryData') + '</div>';
 }
 
 function exportPDF() {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
     const period = document.getElementById('reportPeriod').value;
-    doc.setFontSize(18); doc.text('Laptop Shop POS - Sales Report', 14, 20);
-    doc.setFontSize(11); doc.text(`Period: ${period.toUpperCase()}`, 14, 30);
-    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 37);
+    doc.setFontSize(18); doc.text(t('salesReport'), 14, 20);
+    doc.setFontSize(11); doc.text(t('period') + ': ' + period.toUpperCase(), 14, 30);
+    doc.text(t('generated') + ': ' + new Date().toLocaleString(), 14, 37);
     const now = new Date(); const cutoff = new Date();
     if (period === 'daily') cutoff.setDate(now.getDate() - 1);
     if (period === 'weekly') cutoff.setDate(now.getDate() - 7);
@@ -1225,15 +1776,15 @@ function exportPDF() {
     const totalRevenue = filtered.reduce((s, x) => s + x.total, 0);
     const totalCost = filtered.reduce((s, x) => { const lp = laptops.find(l => l._id === x.laptopId); return s + (lp?.costPrice || 0) * x.quantity; }, 0);
     const profit = totalRevenue - totalCost;
-    doc.setFontSize(12); doc.text(`Total Sales: ${filtered.length}`, 14, 50);
-    doc.text(`Total Revenue: ${totalRevenue.toLocaleString()} ETB`, 14, 58);
-    doc.text(`Total Cost: ${totalCost.toLocaleString()} ETB`, 14, 66);
-    doc.text(`Profit: ${profit.toLocaleString()} ETB`, 14, 74);
+    doc.setFontSize(12); doc.text(t('totalSalesReport') + ': ' + filtered.length, 14, 50);
+    doc.text(t('totalRevenueReport') + ': ' + totalRevenue.toLocaleString() + ' ETB', 14, 58);
+    doc.text(t('totalCostReport') + ': ' + totalCost.toLocaleString() + ' ETB', 14, 66);
+    doc.text(t('profitReport') + ': ' + profit.toLocaleString() + ' ETB', 14, 74);
     doc.setFontSize(10); let y = 85;
-    doc.text('Invoice | Customer | Laptop | Qty | Total', 14, y); y += 8;
-    filtered.forEach(s => { const line = `${s.invoiceNo} | ${s.customerName} | ${s.laptopBrand} ${s.laptopModel} | ${s.quantity} | ${s.total} ETB`; doc.text(line, 14, y); y += 7; if (y > 280) { doc.addPage(); y = 20; } });
-    doc.save(`laptop-shop-report-${period}-${Date.now()}.pdf`);
-    alert('📥 PDF exported successfully!');
+    doc.text(t('invoiceCustomerLaptop'), 14, y); y += 8;
+    filtered.forEach(s => { const line = s.invoiceNo + ' | ' + s.customerName + ' | ' + s.laptopBrand + ' ' + s.laptopModel + ' | ' + s.quantity + ' | ' + s.total + ' ETB'; doc.text(line, 14, y); y += 7; if (y > 280) { doc.addPage(); y = 20; } });
+    doc.save('laptop-shop-report-' + period + '-' + Date.now() + '.pdf');
+    alert(t('pdfExported'));
 }
 
 async function addLaptop() {
@@ -1247,8 +1798,8 @@ async function addLaptop() {
     const img = document.getElementById('invImage').files[0];
     if (img) fd.append('image', img);
     const res = await fetch(API + '/laptops', { method: 'POST', headers: getAuthHeaders(), body: fd });
-    if (res.ok) { alert('✅ Laptop added!'); loadAll(); }
-    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+    if (res.ok) { alert(t('laptopAdded')); loadAll(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || t('failed'))); }
 }
 
 function openEdit(id) {
@@ -1279,15 +1830,15 @@ async function saveEdit() {
     const img = document.getElementById('editImage').files[0];
     if (img) fd.append('image', img);
     const res = await fetch(API + '/laptops/' + id, { method: 'PUT', headers: getAuthHeaders(), body: fd });
-    if (res.ok) { alert('✅ Laptop updated!'); closeEdit(); loadAll(); }
-    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+    if (res.ok) { alert(t('laptopUpdated')); closeEdit(); loadAll(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || t('failed'))); }
 }
 
 async function deleteLaptop(id) {
-    if (!confirm('Delete this laptop?')) return;
+    if (!confirm(t('deleteLaptop'))) return;
     const res = await fetch(API + '/laptops/' + id, { method: 'DELETE', headers: getAuthHeaders() });
     if (res.ok) loadAll();
-    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || t('failed'))); }
 }
 
 async function completeSale() {
@@ -1295,23 +1846,23 @@ async function completeSale() {
     const customerId = document.getElementById('saleCustomer').value;
     const qty = parseInt(document.getElementById('saleQty').value);
     const payment = document.getElementById('salePayment').value;
-    if (!laptopId || !customerId) { alert('Please select laptop and customer'); return; }
+    if (!laptopId || !customerId) { alert(t('selectLaptopCustomer')); return; }
     const laptop = laptops.find(l => l._id === laptopId);
     const customer = customers.find(c => c._id === customerId);
-    if (laptop.quantity < qty) { alert('❌ Not enough stock!'); return; }
+    if (laptop.quantity < qty) { alert(t('notEnoughStock')); return; }
     const res = await fetch(API + '/sales', { method: 'POST', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ laptopId, customerId, quantity: qty, payment }) });
-    if (res.ok) { alert('✅ Sale completed!\n🧾 Invoice auto-generated\n📦 Inventory auto-updated\n🛡️ Warranty auto-created\n🔔 Notification auto-created\n📧 Invoice email sent (if enabled)'); loadAll(); }
-    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+    if (res.ok) { alert(t('saleCompleted')); loadAll(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || t('failed'))); }
 }
 
 async function addCustomer() {
     const name = document.getElementById('custName').value;
     const phone = document.getElementById('custPhone').value;
     const email = document.getElementById('custEmail').value;
-    if (!name) { alert('Name required'); return; }
+    if (!name) { alert(t('nameRequired')); return; }
     const res = await fetch(API + '/customers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, email }) });
-    if (res.ok) { alert('✅ Customer added!\n🎉 Welcome email sent (if enabled)'); loadAll(); }
-    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+    if (res.ok) { alert(t('customerAdded')); loadAll(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || t('failed'))); }
 }
 
 async function loadUsers() {
@@ -1321,12 +1872,12 @@ async function loadUsers() {
 
 function renderUsers() {
     document.getElementById('usersTable').innerHTML = users.map(u => {
-        const lastLogin = u.lastLogin ? new Date(u.lastLogin).toLocaleString() : 'Never';
+        const lastLogin = u.lastLogin ? new Date(u.lastLogin).toLocaleString() : t('never');
         return `<tr>
             <td>${u.username}</td>
             <td>${u.fullName || '-'}</td>
             <td><span class="role-badge role-${u.role}">${u.role}</span></td>
-            <td class="${u.active ? 'status-active' : 'status-inactive'}">${u.active ? '✅ Active' : '❌ Inactive'}</td>
+            <td class="${u.active ? 'status-active' : 'status-inactive'}">${u.active ? '✅ ' + t('active') : '❌ ' + t('inactive')}</td>
             <td>${lastLogin}</td>
             <td>
                 <button class="btn btn-warning btn-sm" onclick="openEditUser('${u._id}')">✏️</button>
@@ -1341,10 +1892,10 @@ async function createUser() {
     const fullName = document.getElementById('newFullName').value.trim();
     const password = document.getElementById('newPassword').value;
     const role = document.getElementById('newRole').value;
-    if (!username || !password) { alert('Username and password required!'); return; }
+    if (!username || !password) { alert(t('usernamePasswordRequired')); return; }
     const res = await fetch(API + '/users', { method: 'POST', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ username, fullName, password, role }) });
-    if (res.ok) { alert('✅ User created!'); loadUsers(); document.getElementById('newUsername').value = ''; document.getElementById('newFullName').value = ''; document.getElementById('newPassword').value = ''; }
-    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+    if (res.ok) { alert(t('userCreated')); loadUsers(); document.getElementById('newUsername').value = ''; document.getElementById('newFullName').value = ''; document.getElementById('newPassword').value = ''; }
+    else { const data = await res.json(); alert('❌ ' + (data.error || t('failed'))); }
 }
 
 function openEditUser(id) {
@@ -1367,15 +1918,15 @@ async function saveEditUser() {
     const password = document.getElementById('editUserPassword').value;
     const active = document.getElementById('editUserActive').value === 'true';
     const res = await fetch(API + '/users/' + id, { method: 'PUT', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ fullName, role, password, active }) });
-    if (res.ok) { alert('✅ User updated!'); closeEditUser(); loadUsers(); }
-    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+    if (res.ok) { alert(t('userUpdated')); closeEditUser(); loadUsers(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || t('failed'))); }
 }
 
 async function deleteUser(id) {
-    if (!confirm('Delete this user?')) return;
+    if (!confirm(t('deleteUser'))) return;
     const res = await fetch(API + '/users/' + id, { method: 'DELETE', headers: getAuthHeaders() });
-    if (res.ok) { alert('✅ User deleted!'); loadUsers(); }
-    else { const data = await res.json(); alert('❌ ' + (data.error || 'Failed')); }
+    if (res.ok) { alert(t('deleteSuccess')); loadUsers(); }
+    else { const data = await res.json(); alert('❌ ' + (data.error || t('failed'))); }
 }
 
 async function loadActivityLogs() {
@@ -1414,9 +1965,9 @@ async function loadEmailSettings() {
         
         const badge = document.getElementById('emailStatusBadge');
         if (settings.enabled) {
-            badge.innerHTML = '<span class="email-status email-enabled">✅ Email System Active</span>';
+            badge.innerHTML = '<span class="email-status email-enabled">' + t('emailSystemActive') + '</span>';
         } else {
-            badge.innerHTML = '<span class="email-status email-disabled">❌ Email System Disabled</span>';
+            badge.innerHTML = '<span class="email-status email-disabled">' + t('emailSystemDisabled') + '</span>';
         }
     } catch (e) { console.error('Email settings error:', e); }
 }
@@ -1442,7 +1993,7 @@ async function saveEmailSettings() {
     });
     
     if (res.ok) {
-        msg.textContent = '✅ Email settings saved successfully!';
+        msg.textContent = t('emailSettingsSaved');
         msg.style.background = '#e8fde8';
         msg.style.color = '#27ae60';
         msg.style.display = 'block';
@@ -1450,7 +2001,7 @@ async function saveEmailSettings() {
         setTimeout(() => { msg.style.display = 'none'; }, 3000);
     } else {
         const data = await res.json();
-        msg.textContent = '❌ ' + (data.error || 'Failed to save');
+        msg.textContent = '❌ ' + (data.error || t('failedToSave'));
         msg.style.background = '#fde8e8';
         msg.style.color = '#e74c3c';
         msg.style.display = 'block';
@@ -1462,14 +2013,14 @@ async function testEmail() {
     const to = document.getElementById('adminEmail').value;
     
     if (!to) {
-        msg.textContent = '❌ Please enter Admin Email first!';
+        msg.textContent = t('enterAdminEmail');
         msg.style.background = '#fde8e8';
         msg.style.color = '#e74c3c';
         msg.style.display = 'block';
         return;
     }
     
-    msg.textContent = '⏳ Sending test email...';
+    msg.textContent = t('sendingTestEmail');
     msg.style.background = '#e8f4fd';
     msg.style.color = '#0c5460';
     msg.style.display = 'block';
@@ -1483,11 +2034,11 @@ async function testEmail() {
     const data = await res.json();
     
     if (res.ok) {
-        msg.textContent = `✅ Test email sent to ${to}! Check your inbox.`;
+        msg.textContent = t('testEmailSent', { to: to });
         msg.style.background = '#e8fde8';
         msg.style.color = '#27ae60';
     } else {
-        msg.textContent = '❌ ' + (data.error || 'Failed to send test email');
+        msg.textContent = t('failedToSend');
         msg.style.background = '#fde8e8';
         msg.style.color = '#e74c3c';
     }
@@ -1516,7 +2067,7 @@ function renderEmailLogs() {
             <td><span class="${statusClass}">${log.status}</span></td>
             <td style="color:#e74c3c;font-size:0.85em">${log.error || '-'}</td>
         </tr>`;
-    }).join('') || '<tr><td colspan="6" style="text-align:center;color:#999;padding:20px">No emails sent yet</td></tr>';
+    }).join('') || '<tr><td colspan="6" style="text-align:center;color:#999;padding:20px">' + t('noEmails') + '</td></tr>';
 }
 
 function openChangePassword() {
@@ -1537,15 +2088,15 @@ async function changePassword() {
     const confirmPassword = document.getElementById('confirmPassword').value;
     const msg = document.getElementById('passwordMsg');
 
-    if (!currentPassword || !newPassword) { msg.textContent = '❌ All fields required!'; msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
-    if (newPassword.length < 6) { msg.textContent = '❌ Password must be at least 6 characters!'; msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
-    if (newPassword !== confirmPassword) { msg.textContent = '❌ Passwords do not match!'; msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
+    if (!currentPassword || !newPassword) { msg.textContent = t('allFieldsRequired'); msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
+    if (newPassword.length < 6) { msg.textContent = t('passwordMin6'); msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
+    if (newPassword !== confirmPassword) { msg.textContent = t('passwordsNoMatch'); msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; return; }
 
     const res = await fetch(API + '/auth/change-password', { method: 'POST', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPassword, newPassword }) });
     const data = await res.json();
 
     if (res.ok) { msg.textContent = '✅ ' + data.message; msg.style.background = '#e8fde8'; msg.style.color = '#27ae60'; msg.style.display = 'block'; setTimeout(closeChangePassword, 2000); }
-    else { msg.textContent = '❌ ' + (data.error || 'Failed'); msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; }
+    else { msg.textContent = '❌ ' + (data.error || t('failed')); msg.style.background = '#fde8e8'; msg.style.color = '#e74c3c'; msg.style.display = 'block'; }
 }
 
 async function logout() {
@@ -1555,7 +2106,6 @@ async function logout() {
     window.location.href = '/login.html';
 }
 
-// 🆕 NEW: Receipt Printing Functions
 function showReceipt(saleId) {
     const sale = sales.find(s => s._id === saleId);
     if (!sale) return;
@@ -1573,14 +2123,14 @@ function showReceipt(saleId) {
             <p>www.laptopshop.et</p>
         </div>
         <div class="receipt-info">
-            <p><strong>Invoice:</strong> ${sale.invoiceNo}</p>
-            <p><strong>Date:</strong> ${date}</p>
-            <p><strong>Time:</strong> ${time}</p>
-            <p><strong>Customer:</strong> ${sale.customerName}</p>
-            ${customer?.phone ? `<p><strong>Phone:</strong> ${customer.phone}</p>` : ''}
+            <p><strong>${t('invoice')}:</strong> ${sale.invoiceNo}</p>
+            <p><strong>${t('date')}:</strong> ${date}</p>
+            <p><strong>${t('time')}:</strong> ${time}</p>
+            <p><strong>${t('customer')}:</strong> ${sale.customerName}</p>
+            ${customer?.phone ? `<p><strong>${t('phone')}:</strong> ${customer.phone}</p>` : ''}
         </div>
         <table class="receipt-table">
-            <tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>
+            <tr><th>${t('laptop')}</th><th>${t('qty')}</th><th>${t('price')}</th><th>${t('total')}</th></tr>
             <tr>
                 <td>${sale.laptopBrand} ${sale.laptopModel}</td>
                 <td>${sale.quantity}</td>
@@ -1590,14 +2140,14 @@ function showReceipt(saleId) {
         </table>
         <div class="receipt-total">
             <p><strong>Subtotal:</strong> ${sale.total.toLocaleString()} ETB</p>
-            <p><strong>Payment:</strong> ${sale.payment}</p>
-            <p><strong>Status:</strong> ${sale.paymentStatus}</p>
-            ${warranty ? `<p><strong>Warranty:</strong> ${warranty.years} years (SN: ${warranty.serial})</p>` : ''}
+            <p><strong>${t('paymentMethod')}:</strong> ${sale.payment}</p>
+            <p><strong>${t('status')}:</strong> ${sale.paymentStatus}</p>
+            ${warranty ? `<p><strong>${t('warranty')}:</strong> ${warranty.years} years (SN: ${warranty.serial})</p>` : ''}
             <p class="grand-total">TOTAL: ${sale.total.toLocaleString()} ETB</p>
         </div>
         <div class="receipt-footer">
-            <p>Thank you for shopping with us! 🙏</p>
-            <p>Your warranty has been activated 🛡️</p>
+            <p>${t('thankYouShopping')}</p>
+            <p>${t('warrantyActivated')}</p>
             <p>--- Laptop Shop POS ---</p>
         </div>
     `;
@@ -1634,16 +2184,16 @@ function downloadReceiptPDF() {
     doc.line(5, 23, 75, 23);
     
     doc.setFontSize(9);
-    doc.text('Invoice: ' + sale.invoiceNo, 5, 28);
-    doc.text('Date: ' + new Date(sale.date).toLocaleDateString(), 5, 32);
-    doc.text('Customer: ' + sale.customerName, 5, 36);
-    if (customer?.phone) doc.text('Phone: ' + customer.phone, 5, 40);
+    doc.text(t('invoice') + ': ' + sale.invoiceNo, 5, 28);
+    doc.text(t('date') + ': ' + new Date(sale.date).toLocaleDateString(), 5, 32);
+    doc.text(t('customer') + ': ' + sale.customerName, 5, 36);
+    if (customer?.phone) doc.text(t('phone') + ': ' + customer.phone, 5, 40);
     
     doc.line(5, 43, 75, 43);
     
-    doc.text('Item', 5, 48);
-    doc.text('Qty', 45, 48);
-    doc.text('Total', 60, 48);
+    doc.text(t('laptop'), 5, 48);
+    doc.text(t('qty'), 45, 48);
+    doc.text(t('total'), 60, 48);
     
     doc.text(sale.laptopBrand, 5, 53);
     doc.text(sale.laptopModel, 5, 56);
@@ -1656,20 +2206,20 @@ function downloadReceiptPDF() {
     doc.text('TOTAL: ' + sale.total.toLocaleString() + ' ETB', 40, 66, { align: 'center' });
     
     doc.setFontSize(8);
-    doc.text('Payment: ' + sale.payment, 5, 72);
-    doc.text('Status: ' + sale.paymentStatus, 5, 76);
+    doc.text(t('paymentMethod') + ': ' + sale.payment, 5, 72);
+    doc.text(t('status') + ': ' + sale.paymentStatus, 5, 76);
     if (warranty) {
-        doc.text('Warranty: ' + warranty.years + ' years', 5, 80);
+        doc.text(t('warranty') + ': ' + warranty.years + ' years', 5, 80);
         doc.text('SN: ' + warranty.serial, 5, 84);
     }
     
     doc.line(5, 88, 75, 88);
     doc.setFontSize(8);
-    doc.text('Thank you for shopping!', 40, 93, { align: 'center' });
-    doc.text('Warranty activated', 40, 97, { align: 'center' });
+    doc.text(t('thankYouShopping').replace(' 🙏', ''), 40, 93, { align: 'center' });
+    doc.text(t('warrantyActivated').replace(' 🛡️', ''), 40, 97, { align: 'center' });
     
     doc.save('receipt-' + sale.invoiceNo + '.pdf');
-    alert('📄 PDF downloaded successfully!');
+    alert(t('pdfDownloaded'));
 }
 
 function shareWhatsApp() {
@@ -1677,7 +2227,7 @@ function shareWhatsApp() {
     const sale = currentReceiptSale;
     const customer = customers.find(c => c._id === sale.customerId);
     
-    const message = '🧾 *Receipt from Laptop Shop POS*%0A%0AInvoice: ' + sale.invoiceNo + '%0ADate: ' + new Date(sale.date).toLocaleDateString() + '%0ACustomer: ' + sale.customerName + '%0A%0AItem: ' + sale.laptopBrand + ' ' + sale.laptopModel + '%0AQty: ' + sale.quantity + '%0ATotal: ' + sale.total.toLocaleString() + ' ETB%0A%0APayment: ' + sale.payment + '%0AStatus: ' + sale.paymentStatus + '%0A%0AThank you for shopping with us! 🙏';
+    const message = '🧾 *Receipt from Laptop Shop POS*%0A%0A' + t('invoice') + ': ' + sale.invoiceNo + '%0A' + t('date') + ': ' + new Date(sale.date).toLocaleDateString() + '%0A' + t('customer') + ': ' + sale.customerName + '%0A%0A' + t('laptop') + ': ' + sale.laptopBrand + ' ' + sale.laptopModel + '%0A' + t('qty') + ': ' + sale.quantity + '%0A' + t('total') + ': ' + sale.total.toLocaleString() + ' ETB%0A%0A' + t('paymentMethod') + ': ' + sale.payment + '%0A' + t('status') + ': ' + sale.paymentStatus + '%0A%0A' + t('thankYouShopping');
     
     if (customer?.phone) {
         let phone = customer.phone.replace(/\D/g, '');
@@ -1688,11 +2238,11 @@ function shareWhatsApp() {
     }
 }
 
-// Set default date for expense form
 document.addEventListener('DOMContentLoaded', () => {
     const today = new Date().toISOString().split('T')[0];
     const dateInput = document.getElementById('expDate');
     if (dateInput) dateInput.value = today;
+    applyTranslations();
 });
 
 checkAuth();
